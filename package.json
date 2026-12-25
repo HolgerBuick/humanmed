@@ -1,3 +1,3 @@
 {"name":"humanmed","private":true,"type":"module",
-"scripts":{"modelle":"node build/modelle.mjs","seite":"node build/seite.mjs","test":"node build/test.mjs"},
+"scripts":{"modelle":"node build/modelle.mjs","seite":"node build/seite.mjs","verweise":"node build/verweise.mjs","test":"node build/test.mjs"},
 "devDependencies":{"three":"^0.180.0","esbuild":"^0.25.0","meshoptimizer":"^0.25.0"}}

@@ -41,9 +41,12 @@ steuerung.addEventListener('change', neu);
 // Auf breiten Bildschirmen stehen offene Felder links neben dem Körper (gleiche Bedingung wie in seite.html).
 const breit = matchMedia('(min-width:901px), (max-height:500px) and (min-width:600px)');
 // Auf schmalen endet die Bühne über dem offenen Feld, damit man den ganzen Körper sieht.
+// Klein eingebettet, etwa im Baukasten: Dort verdeckten die Knöpfe sonst den Körper. Größer gezogen kommen sie wieder.
+const kleinDrin = () => document.documentElement.classList.contains('klein-drin');
 function groesse() {
+  document.documentElement.classList.toggle('klein-drin', window.parent !== window && innerHeight < 480);
   const feld = ['#bewegen', '#durchsicht', '#ort'].map($).find(f => !f.hidden);
-  const h = !feld || breit.matches ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
+  const h = !feld || breit.matches || kleinDrin() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); neu();
@@ -52,7 +55,7 @@ addEventListener('resize', groesse); groesse();
 
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
-  const H = renderer.domElement.clientHeight, oben = 56, unten = H < innerHeight ? 4 : H - $('.leiste').getBoundingClientRect().top + 6;
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() ? 8 : 56, unten = H < innerHeight ? 4 : kleinDrin() ? 8 : H - $('.leiste').getBoundingClientRect().top + 6;
   const r = lauf?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
@@ -79,6 +82,7 @@ const TEILFARBEN = [[/^iris$/i, '#4a7f96'], [/^retina$/i, '#d9805f'], [/^cornea$
 // ---------- Ebenen ----------
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };
 const auswahlModus = { value:0 };
+const durchblick = { value:0 }; // 1: Hervorgehobenes scheint durch alles davor (nach einem Link von außen)
 // Einzelansicht: Ausschnitt (von, bis) und Auseinanderziehen der Teile um eine Mitte
 const schnitt = { von:{ value:new THREE.Vector3(-999,-999,-999) }, bis:{ value:new THREE.Vector3(999,999,999) }, aus:{ value:0 }, mitte:{ value:new THREE.Vector3() } };
 const ebenen = {};
@@ -89,17 +93,19 @@ const deckVon = id => ort?.deck[id] ?? deck[id] ?? (id === 'haut' ? 35 : 100);
 function material(e) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62, metalness:0, side:THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uEbene:{ value:e.nr }, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte });
+    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uEbene:{ value:e.nr }, uDurch:durchblick, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float teil; attribute float regung; uniform sampler2D uStand; uniform float uHerz, uAtem; uniform vec3 uMitte;
-        uniform sampler2D uMitten; uniform float uAus; uniform vec3 uZentrum; varying vec3 vRuhe;
+        uniform sampler2D uMitten; uniform float uAus; uniform vec3 uZentrum; uniform int uDurch; varying vec3 vRuhe;
         varying vec4 vStand; flat varying int vTeil;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vTeil = int(teil + .5); vStand = texelFetch(uStand, ivec2(vTeil, 0), 0);
         if (regung > 0. && regung < 1.5) transformed = uMitte + (transformed - uMitte) * (1. - .09 * uHerz);
         else if (regung > 1.5) { vec3 c = vec3(uMitte.x * .2, uMitte.y, uMitte.z * .3); transformed = c + (transformed - c) * (1. + .06 * uAtem); }
-        vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`);
+        vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (uDurch == 1 && vStand.g > .5) gl_Position.z = gl_Position.z * .1 - gl_Position.w * .9;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform int uWahl, uEbene; uniform vec3 uVon, uBis; varying vec3 vRuhe; varying vec4 vStand; flat varying int vTeil;`)
@@ -207,57 +213,67 @@ $('#deckregler').oninput = ev => {
   if (ort) return; // in der Einzelansicht gilt es nur dort
   try { localStorage.setItem('humanmed-deckkraft', JSON.stringify(deck)); } catch {}
 };
-document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => blick(b.dataset.blick.split(',').map(Number)));
+document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => {
+  const r = b.dataset.blick.split(',').map(Number);
+  if (kleinDrin() && gewaehlt) rahme(r); else blick(r);
+});
 
 // ---------- Auswahl ----------
 const alleTeile = () => Object.values(ebenen).filter(e => e.teile);
 function setze(e, nr, kanal, wert) { e.stand.image.data[4*nr + kanal] = wert ? 255 : 0; e.stand.needsUpdate = true; neu(); }
 // Was ist zu sehen? Von Hand Ausgeblendetes, „Nur das“ und die offene Einzelansicht zusammen
-const weg = new Set(); let nur = null;
+const weg = new Set(); let nur = null; // nur: Menge von Kennungen
 const kennung = (e, nr) => e.id + nr;
 function filtere(e) {
   for (const t of e.teile) {
     const k = kennung(e, t.nr);
-    e.stand.image.data[4*t.nr] = weg.has(k) || (nur && nur !== k) || (ort && !gehoert(ort.def, ort.s, ort.szene, e.id, t)) ? 255 : 0;
+    e.stand.image.data[4*t.nr] = weg.has(k) || (nur && !nur.has(k)) || (ort && !gehoert(ort.def, ort.s, ort.szene, e.id, t)) ? 255 : 0;
   }
   e.stand.needsUpdate = true; neu();
 }
 function filtereAlle() { alleTeile().forEach(filtere); $('#alles').hidden = !nur && !weg.size; }
-let gewaehlt = null;
+let gewaehlt = null; // Liste der hervorgehobenen Teile, meist nur eines
 const titel = t => {
   const de = DE[t.en.toLowerCase()];
   return de || t.la || t.en;
 };
 const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
-function waehle(e, nr) {
+// gruppe und name: mehrere Teile zusammen, z. B. das ganze Herz
+function waehle(e, nr, gruppe = [{ e, nr }], name) {
   if (e) for (const id of ['bewegen','durchsicht','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
-  if (gewaehlt) setze(gewaehlt.e, gewaehlt.nr, 1, false);
-  gewaehlt = e ? { e, nr } : null;
+  for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
+  gewaehlt = e ? gruppe : null; durchblick.value = 0;
   $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#durchsicht').hidden;
   if (!e) return;
-  setze(e, nr, 1, true);
-  const t = e.teile[nr], h = titel(t);
-  $('#kName').textContent = h + (seite(t) ? ` (${seite(t)})` : '');
-  $('#kLatein').textContent = t.la && t.la !== h ? t.la : '';
-  $('#kEnglisch').textContent = t.en !== h ? t.en : '';
+  for (const x of gruppe) setze(x.e, x.nr, 1, true);
+  const t = e.teile[nr], gleich = gruppe.every(x => x.e.teile[x.nr].en === t.en), h = name && !gleich ? name : titel(t);
+  $('#kName').textContent = h + (gruppe.length === 1 && seite(t) ? ` (${seite(t)})` : '');
+  $('#kLatein').textContent = gleich && t.la && t.la !== h ? t.la : '';
+  $('#kEnglisch').textContent = gleich && t.en !== h ? t.en : '';
   $('#kSystem').textContent = EBENEN[e.nr][1];
   const o = ortFuer(e.id, t, ort?.def.id);
   $('#kOrt').hidden = !o; $('#kOrt').textContent = o ? `🔍 ${o.ort.name} einzeln ansehen` : '';
   $('#kOrt').onclick = () => oeffne(o.ort, o.s);
 }
+const kennungen = liste => liste.map(x => kennung(x.e, x.nr));
 $('#kZu').onclick = () => waehle(null);
-$('#kWeg').onclick = () => { const { e, nr } = gewaehlt; waehle(null); weg.add(kennung(e, nr)); filtereAlle(); };
-$('#kNur').onclick = () => { const { e, nr } = gewaehlt; nur = kennung(e, nr); filtereAlle(); heran(e, nr); };
-$('#kHeran').onclick = () => heran(gewaehlt.e, gewaehlt.nr);
+$('#kWeg').onclick = () => { const l = gewaehlt; waehle(null); kennungen(l).forEach(k => weg.add(k)); filtereAlle(); };
+$('#kNur').onclick = () => { nur = new Set(kennungen(gewaehlt)); filtereAlle(); heran(gewaehlt); };
+$('#kHeran').onclick = () => heran(gewaehlt);
 $('#alles').onclick = () => { weg.clear(); nur = null; filtereAlle(); };
-function heran(e, nr) {
-  const t = e.teile[nr], k = t.knochen;
-  const m = new THREE.Matrix4().multiplyMatrices(knochen[k].matrixWorld, skelett.boneInverses[k]);
-  const c = t.box.getCenter(new THREE.Vector3());
-  c.addScaledVector(c.clone().sub(schnitt.mitte.value), schnitt.aus.value).applyMatrix4(m);
-  const r = t.box.getSize(new THREE.Vector3()).length();
-  const richtung = kamera.position.clone().sub(steuerung.target);
-  blick(richtung.toArray(), c.toArray(), Math.max(ort ? 6 : 28, r * 2.6));
+// Wo die Teile gerade sind: mit Haltung und Auseinanderziehen
+function kastenVon(liste) {
+  const alle = new THREE.Box3();
+  for (const { e, nr } of liste) {
+    const t = e.teile[nr], k = t.knochen, c = t.box.getCenter(new THREE.Vector3());
+    alle.union(t.box.clone().translate(c.sub(schnitt.mitte.value).multiplyScalar(schnitt.aus.value))
+      .applyMatrix4(new THREE.Matrix4().multiplyMatrices(knochen[k].matrixWorld, skelett.boneInverses[k])));
+  }
+  return alle;
+}
+function heran(liste) {
+  const kasten = kastenVon(liste), r = kasten.getSize(new THREE.Vector3()).length();
+  blick(kamera.position.clone().sub(steuerung.target).toArray(), kasten.getCenter(new THREE.Vector3()).toArray(), Math.max(ort ? 6 : 28, r * 2.6));
 }
 
 // Antippen: Ein Pixel unter dem Finger wird mit Kennfarben statt Licht gezeichnet.
@@ -283,13 +299,13 @@ addEventListener('pointerdown', ev => {
   if (!ev.isPrimary) return;
   finger = 0; steuerung._pointers.length = 0; steuerung._pointerPositions = {};
 }, true);
-renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = finger === 1 ? [ev.clientX, ev.clientY, performance.now()] : null; });
+renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = finger === 1 ? [ev.clientX, ev.clientY, ev.timeStamp] : null; });
 addEventListener('pointercancel', () => { finger = 0; start = null; });
 addEventListener('pointerup', ev => {
   finger = Math.max(0, finger - 1);
   if (!start || ev.target !== renderer.domElement) return;
-  if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 8 && performance.now() - start[2] < 500) {
-    const t = treffer(ev.clientX, ev.clientY), zeit = performance.now();
+  if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 8 && ev.timeStamp - start[2] < 500) {
+    const t = treffer(ev.clientX, ev.clientY), zeit = ev.timeStamp; // Zeit des Tippens, nicht des Rechnens: langsame Geräte
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
     if (o) oeffne(o.ort, o.s); else waehle(t?.e, t?.nr);
@@ -317,8 +333,8 @@ $('#funde').onclick = async ev => {
   await zeige(id, true);
   const e = ebenen[id]; if (!e.mesh) return;
   if (ort && !gehoert(ort.def, ort.s, ort.szene, id, e.teile[nr])) { verlasse(); await zeige(id, true); }
-  weg.delete(kennung(e, +nr)); if (nur !== kennung(e, +nr)) nur = null;
-  filtereAlle(); waehle(e, +nr); heran(e, +nr);
+  weg.delete(kennung(e, +nr)); if (!nur?.has(kennung(e, +nr))) nur = null;
+  filtereAlle(); waehle(e, +nr); heran(gewaehlt);
 };
 
 // ---------- Einzelansichten ----------
@@ -507,6 +523,55 @@ renderer.setAnimationLoop(zeit => {
   renderer.render(szene, kamera);
 });
 
+// ---------- Link von außen ----------
+// #s=skeletal-system/femur zeigt das Teil zu einem Eintrag der Lern-App (modelle/verweise.json aus build/verweise.mjs)
+let verweise, sprung = 0;
+async function vonLink() {
+  const roh = location.hash.match(/^#s=(.+)$/)?.[1], n = ++sprung;
+  if (!roh) return;
+  let key = roh; try { key = decodeURIComponent(roh); } catch {}
+  let liste; try { liste = await (verweise ??= json('verweise.json')); }
+  catch (f) { console.error(f); verweise = null; return melde('Konnte nicht laden. Besteht eine Verbindung?', 5000); }
+  if (n !== sprung) return;
+  waehle(null);
+  if (!Object.hasOwn(liste, key)) return melde('Dazu gibt es noch nichts im 3D-Modell.', 5000);
+  const [name, wo] = liste[key];
+  verlasse(); modus(null); schliesseBlaetter(); groesse();
+  // Das Skelett bleibt als Orientierung, sonst nur, was zum Ziel gehört
+  await Promise.all(EBENEN.map(([id]) => zeige(id, id in wo || id === 'skelett')));
+  if (n !== sprung) return;
+  const teile = Object.entries(wo).sort((a, b) => b[1].length - a[1].length)
+    .flatMap(([id, nrn]) => ebenen[id].mesh ? nrn.map(nr => ({ e:ebenen[id], nr })) : []);
+  if (!teile.length) return; // nicht geladen, zeige() hat es gemeldet
+  weg.clear(); nur = null; filtereAlle();
+  waehle(teile[0].e, teile[0].nr, teile, name); durchblick.value = 1;
+  rahme([.15, 0, vonHinten(teile) ? -1 : 1]);
+}
+// Die gewählten Teile zwischen Kopfzeile und Infokarte einpassen
+function rahme(richtung) {
+  const kasten = kastenVon(gewaehlt), g = kasten.getSize(new THREE.Vector3()), m = kasten.getCenter(new THREE.Vector3());
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() ? 6 : 60, unten = $(breit.matches && !kleinDrin() ? '.leiste' : '#karte').getBoundingClientRect().top - 10;
+  const hoehe = Math.max(26, 1.5 * Math.max(g.y * H / Math.max(120, unten - oben), g.x / kamera.aspect));
+  m.y -= (H / 2 - (oben + unten) / 2) / H * hoehe;
+  blick(richtung, m.toArray(), hoehe / (2 * Math.tan(rad(16))) + g.z / 2);
+}
+// Liegen die Teile hinter den Knochen derselben Stelle, zeigt der Blick von hinten mehr.
+function vonHinten(teile) {
+  let hinten = 0;
+  for (const { e, nr } of teile) {
+    const b = e.teile[nr].box, z = (b.min.z + b.max.z) / 2, um = new THREE.Box3();
+    for (const t of ebenen.skelett.teile ?? []) if (t.box.min.x < b.max.x && t.box.max.x > b.min.x && t.box.min.y < b.max.y && t.box.max.y > b.min.y) um.union(t.box);
+    if (!um.isEmpty()) hinten += Math.sign((um.min.z + um.max.z) / 2 - .1 * (um.max.z - um.min.z) - z);
+  }
+  return hinten > 0;
+}
+addEventListener('hashchange', vonLink);
+let warKlein = kleinDrin();
+addEventListener('resize', () => {
+  if (warKlein === kleinDrin()) return;
+  warKlein = kleinDrin(); if (gewaehlt && durchblick.value) rahme(kamera.position.clone().sub(steuerung.target).toArray());
+});
+
 // ---------- Menü: installieren, herunterladen, teilen ----------
 document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   const blatt = $('#' + b.dataset.blatt), auf = blatt.hidden;
@@ -536,12 +601,13 @@ else if ('serviceWorker' in navigator) {
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {
     for (const [id] of EBENEN) await fetch(`modelle/${id}.bin`, FRISCH).catch(() => {});
-    for (const f of ['namen.json', 'bewegungen.bin']) await fetch('modelle/' + f, FRISCH).catch(() => {});
+    for (const f of ['namen.json', 'verweise.json', 'bewegungen.bin']) await fetch('modelle/' + f, FRISCH).catch(() => {});
   }, 4000));
 }
 
 // ---------- Start ----------
 blick();
 await zeige('skelett', true);
+await vonLink();
 $('#laden').hidden = true;
-window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, get ort() { return ort; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, heran, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
+window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };

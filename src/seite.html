@@ -73,6 +73,10 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
   .leiste button { min-height:36px; } .leiste b { display:inline; font-size:14px; } .blicke button { min-height:36px; }
   .blatt, #karte, #ort, #bewegen { max-height:calc(100dvh - 160px); padding:8px 10px; }
 }
+/* Klein in eine andere Seite eingebettet (Klasse setzt groesse() in app.js): fast nur der Körper und der Name des Teils */
+.klein-drin :is(header, .leiste, #ebenen, .blatt, #bewegen, #ort), .klein-drin #karte > :not(h2) { display:none; }
+.klein-drin #karte { position:static; align-self:flex-start; width:auto; max-width:calc(100% - 20px); margin-left:10px; padding:5px 14px; } .klein-drin #karte h2 { font-size:15px; }
+.klein-drin .blicke { top:8px; } .klein-drin .links { top:8px; left:10px; } .klein-drin #meldung { bottom:50px; }
 </style>
 </head>
 <body>

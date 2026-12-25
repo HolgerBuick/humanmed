@@ -1,4 +1,5 @@
-// Rauchtest: App laden, alle Ebenen, Antippen, Suche, Bewegung, ohne Netz.  npm run seite && npm test
+// Rauchtest: App laden, alle Ebenen, Antippen, Suche, Bewegung, Links, ohne Netz.  npm run seite && npm test
+// Die Teile unten laufen gleichzeitig; einzeln: npm test -- Links
 import { createRequire } from 'module';
 import http from 'http';
 import fs from 'fs';
@@ -14,11 +15,28 @@ const server = http.createServer((q, a) => {
 await new Promise(r => server.listen(0, r));
 const url = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ args:['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// Alles muss ohne seitliches Schieben erreichbar sein; in Listen darf man nur senkrecht scrollen
+const erreichbar = async (seite, was) => assert.deepEqual(await seite.evaluate(w => [...document.querySelectorAll(w)].filter(b => {
+  b.scrollIntoView({ block:'nearest', inline:'nearest' }); const r = b.getBoundingClientRect();
+  return !(r.width && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)));
+}).map(b => b.textContent), was), [], was + ' nicht erreichbar');
+// Jeder Teil bekommt ein eigenes Fenster und diese Helfer
+async function starte(teil) {
 const kontext = await browser.newContext({ viewport:{ width:390, height:780 } });
-const s = await kontext.newPage(), fehler = [];
-s.on('pageerror', e => fehler.push(e.message));
-const bereit = () => s.waitForFunction('window.humanmed', null, { timeout:120000 });
+const s = await kontext.newPage(), fehler = [], anfang = Date.now();
+s.on('pageerror', e => fehler.push(e.message)); s.setDefaultTimeout(120000);
+const bereit = () => s.waitForFunction('window.humanmed');
+const frei = async () => assert.ok(await s.evaluate(() => document.querySelector('canvas').getBoundingClientRect().bottom <= document.querySelector('#bewegen').getBoundingClientRect().top + 1
+  || document.querySelector('#bewegen').getBoundingClientRect().height < 780 / 6), 'Bewegungsleiste verdeckt den Körper');
+const lage = () => s.evaluate(() => JSON.stringify(humanmed.knochen.map(k => k.quaternion.toArray().concat(k.position.toArray()))));
+const an = () => s.evaluate(() => [...document.querySelectorAll('[data-ebene][aria-pressed="true"]')].map(b => b.dataset.ebene).join());
 await s.goto(url); await bereit();
+await teil({ s, kontext, bereit, frei, lage, an });
+assert.deepEqual(fehler, []); await kontext.close();
+return Math.round((Date.now() - anfang) / 1000) + ' s';
+}
+const teile = {};
+teile.Bedienung = async ({ s, lage, frei }) => {
 for (const e of ['muskeln','kreislauf','nerven','organe','lymphe','baender','haut']) {
   await s.click(`[data-ebene="${e}"]`);
   await s.waitForFunction(id => humanmed.ebenen[id].mesh?.visible, e, { timeout:120000 });
@@ -33,26 +51,10 @@ assert.ok(getroffen, 'Antippen findet nichts');
 await s.click('#kZu'); await s.click('[data-blatt="bewegen"]');
 await s.waitForSelector('[data-lauf]');
 assert.equal(await s.locator('[data-lauf]').count(), 21);
-// Alles muss ohne seitliches Schieben erreichbar sein; in Listen darf man nur senkrecht scrollen
-const erreichbar = async (seite, was) => assert.deepEqual(await seite.evaluate(w => [...document.querySelectorAll(w)].filter(b => {
-  b.scrollIntoView({ block:'nearest', inline:'nearest' }); const r = b.getBoundingClientRect();
-  return !(r.width && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)));
-}).map(b => b.textContent), was), [], was + ' nicht erreichbar');
 await erreichbar(s, '[data-lauf], .leiste button, [data-ebene]');
-const frei = async () => assert.ok(await s.evaluate(() => document.querySelector('canvas').getBoundingClientRect().bottom <= document.querySelector('#bewegen').getBoundingClientRect().top + 1
-  || document.querySelector('#bewegen').getBoundingClientRect().height < 780 / 6), 'Bewegungsleiste verdeckt den Körper');
 await frei();
-const lage = () => s.evaluate(() => JSON.stringify(humanmed.knochen.map(k => k.quaternion.toArray().concat(k.position.toArray()))));
-const ruhe = await lage(), bewegt = new Set(); assert.equal(JSON.parse(ruhe).length, 33);
-for (const id of await s.locator('[data-lauf]').evaluateAll(l => l.map(b => b.dataset.lauf))) {
-  if (await s.locator('#andere').isVisible()) await s.click('#andere');
-  await s.click(`[data-lauf="${id}"]`); await s.waitForTimeout(250);
-  const a = await lage(); await s.waitForTimeout(250); assert.notEqual(await lage(), a, id + ' bewegt sich nicht');
-  assert.ok(!/null|NaN/.test(a), id);
-  JSON.parse(a).forEach((k, i) => { if (Math.abs(k[3]) < .9998) bewegt.add(i); }); // mehr als gut zwei Grad
-}
-for (let i = 0; i < 33; i++) assert.ok(bewegt.has(i), 'Gelenk ' + i + ' bewegt sich nie');
-await frei(); await s.click('#halt'); await s.waitForTimeout(700);
+const ruhe = await lage(); assert.equal(JSON.parse(ruhe).length, 33);
+await s.locator('[data-lauf]').first().click(); await s.waitForTimeout(600); await frei(); await s.click('#halt'); await s.waitForTimeout(700);
 const steht = await lage(); await s.waitForTimeout(300); assert.equal(await lage(), steht, 'Anhalten');
 await s.locator('#stand').fill('300'); assert.notEqual(await lage(), steht, 'Bild für Bild');
 await s.click('#ruhe'); assert.equal(await lage(), ruhe, 'Grundstellung');
@@ -70,8 +72,9 @@ await s.locator('[data-deck="muskeln"]').fill('15');
 assert.equal(await s.evaluate(() => humanmed.ebenen.muskeln.mesh.material.opacity), .15);
 await s.screenshot({ path:process.env.BILD || '/tmp/durchsicht.png' });
 await s.click('[data-ebene="muskeln"]'); await s.click('[data-blatt="durchsicht"]');
+};
+teile.Antippen = async ({ s, kontext, an }) => {
 // Einzelansichten: Kopf öffnen, Gehirnteil antippen, zurück
-const an = () => s.evaluate(() => [...document.querySelectorAll('[data-ebene][aria-pressed="true"]')].map(b => b.dataset.ebene).join());
 const vorher = await an();
 await s.click('[data-blatt="orte"]'); await erreichbar(s, '[data-ort]'); await s.click('[data-ort="kopf"]');
 await s.waitForFunction(() => humanmed.ort?.rahmen && humanmed.ebenen.nerven?.mesh?.visible, null, { timeout:120000 });
@@ -87,7 +90,28 @@ await s.waitForFunction(() => humanmed.ort?.def.id === 'kopf' && humanmed.ort.ra
 // Doppeltippen auf den Kopf
 await s.evaluate(() => humanmed.blick([0,0,1])); await s.waitForTimeout(1500);
 const stirn = await s.evaluate(() => { const v = humanmed.steuerung.target.clone().set(0, 165, 10).project(humanmed.steuerung.object), r = document.querySelector('canvas').getBoundingClientRect(); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height]; });
-await s.mouse.dblclick(...stirn, { delay:20 }); await s.waitForFunction(() => humanmed.ort?.def.id === 'kopf' && humanmed.ort.rahmen); await s.click('#zurueck');
+// mit festen Zeiten wie von einem Finger; sonst zählte mit, wie langsam dieser Rechner zeichnet
+const cdp = await kontext.newCDPSession(s), jetzt = Date.now() / 1000;
+await Promise.all([['mousePressed', 0, 1], ['mouseReleased', .04, 1], ['mousePressed', .2, 2], ['mouseReleased', .24, 2]].map(([type, dt, clickCount]) =>
+  cdp.send('Input.dispatchMouseEvent', { type, x:stirn[0], y:stirn[1], button:'left', clickCount, timestamp:jetzt + dt })));
+await s.waitForFunction(() => humanmed.ort?.def.id === 'kopf' && humanmed.ort.rahmen, null, { timeout:20000 }); await s.click('#zurueck');
+};
+// alle 21 Bewegungen, auf drei Fenster verteilt; zusammen bewegen sie jedes der 33 Gelenke (geprüft ganz unten)
+const bewegt = new Set();
+for (const i of [0, 1, 2]) teile['Bewegungen' + (i + 1)] = async ({ s, lage, frei }) => {
+await s.click('[data-blatt="bewegen"]'); await s.waitForSelector('[data-lauf]');
+for (const id of await s.locator('[data-lauf]').evaluateAll((l, i) => l.map(b => b.dataset.lauf).filter((_, n) => n % 3 === i), i)) {
+  if (await s.locator('#andere').isVisible()) await s.click('#andere');
+  await s.click(`[data-lauf="${id}"]`); await s.waitForTimeout(250);
+  const a = await lage(); let b = a;
+  for (let n = 0; n < 20 && b === a; n++) { await s.waitForTimeout(250); b = await lage(); } // wartet auf das nächste Bild
+  assert.ok(b !== a, id + ' bewegt sich nicht');
+  assert.ok(!/null|NaN/.test(a), id);
+  for (const x of [a, b]) JSON.parse(x).forEach((k, i) => { if (Math.abs(k[3]) < .9998) bewegt.add(i); }); // mehr als gut zwei Grad
+}
+await frei();
+};
+teile.Einzelansichten = async ({ s }) => {
 // Jede Szene jeder Ansicht zeigt etwas, links wie rechts
 assert.deepEqual(await s.evaluate(async () => {
   const leer = [];
@@ -96,6 +120,8 @@ assert.deepEqual(await s.evaluate(async () => {
       for (const id in z.teile) if (!humanmed.ebenen[id].teile.some(t => humanmed.gehoert(o, r, z, id, t))) leer.push([o.id, r, z.name, id].join(' ')); } }
   humanmed.verlasse(); return leer;
 }), []);
+};
+teile.Bildschirme = async ({ s }) => {
 // Computer mit Maus und Handy quer: dieselben Knöpfe ohne Wischen
 for (const [width, height] of [[1280,800],[780,360],[360,600]]) {
   await s.setViewportSize({ width, height }); await s.click('[data-blatt="bewegen"]'); await erreichbar(s, '[data-lauf], .leiste button, [data-ebene]');
@@ -103,11 +129,76 @@ for (const [width, height] of [[1280,800],[780,360],[360,600]]) {
   await s.click('[data-blatt="orte"]'); await erreichbar(s, '[data-ort]'); await s.click('[data-ort="auge"]');
   await s.waitForFunction(() => humanmed.ort?.rahmen); await erreichbar(s, '[data-szene], #oSeite, #oAus, #zurueck'); await s.click('#zurueck');
 }
-await s.setViewportSize({ width:390, height:780 });
-await s.waitForFunction(async () => (await (await caches.open('humanmed-4')).keys()).length >= 15, null, { timeout:120000, polling:1000 });
+};
+teile.Links = async ({ s, bereit, lage, an }) => {
+const ruhe = await lage();
+// Link von außen: hinspringen und hervorheben, auch aus einer Einzelansicht und einer Bewegung heraus
+const springe = async key => { await s.evaluate(async k => { location.hash = 's=' + k; await humanmed.vonLink(); }, key);
+  return s.evaluate(() => ({ name:document.querySelector('#karte').hidden ? null : document.querySelector('#kName').textContent, teile:humanmed.gewaehlt?.length ?? 0,
+    blau:Object.values(humanmed.ebenen).flatMap(e => e.teile ? e.teile.filter(t => e.stand.image.data[4*t.nr+1]) : []).length })); };
+assert.deepEqual(await springe('skeletal-system/femur'), { name:'Oberschenkelknochen', teile:2, blau:2 });
+assert.equal((await springe('skeletal-system/tibia')).teile, 2, 'Schienbein links und rechts');
+await s.click('[data-blatt="orte"]'); await s.click('[data-ort="kopf"]'); await s.waitForFunction(() => humanmed.ort?.rahmen);
+const herz = await springe('cardiovascular-system/heart'); assert.equal(herz.name, 'Herz'); assert.ok(herz.teile > 5); assert.equal(herz.blau, herz.teile);
+assert.equal(await an(), 'skelett,kreislauf'); assert.equal(await s.evaluate(() => humanmed.ort), null);
+await s.click('#kNur'); await s.click('#kHeran'); await s.click('#alles'); await s.click('#kWeg'); await s.click('#alles');
+await s.click('[data-blatt="bewegen"]'); await s.click('[data-lauf="salto"]');
+assert.equal((await springe('muscular-system/biceps_brachii')).name, 'Bizeps'); assert.equal(await lage(), ruhe, 'Link beendet die Bewegung');
+for (const quatsch of ['gibt/es_nicht', 'constructor', '%E0%A4%A']) { assert.deepEqual(await springe(quatsch), { name:null, teile:0, blau:0 }); assert.match(await s.locator('#meldung').innerText(), /noch nichts/); }
+// Jeder Verweis zeigt auf vorhandene Teile und passt ins Bild
+assert.deepEqual(await s.evaluate(async () => {
+  const schlecht = [], V = await (await fetch('modelle/verweise.json')).json(), v = humanmed.steuerung.target.clone();
+  for (const [key, [, wo]] of Object.entries(V)) {
+    history.replaceState(null, '', '#s=' + key); await humanmed.vonLink();
+    const l = humanmed.gewaehlt, k = humanmed.steuerung.object, unten = document.querySelector('#karte').getBoundingClientRect().top; k.updateMatrixWorld();
+    const passt = l?.length === Object.values(wo).flat().length && l.every(({ e, nr }) => { const b = e.teile[nr].box; b.getCenter(v).project(k);
+      const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; return x > 0 && x < innerWidth && y > 50 && y < unten; });
+    if (!passt) schlecht.push(key);
+  }
+  return schlecht;
+}), []);
+// Wer im geöffneten Link neu startet, landet wieder dort; ohne Link beginnt alles wie immer
+await s.goto(url + '#s=skeletal-system/skull'); await s.reload(); await bereit(); assert.match(await s.locator('#kName').innerText(), /Schädel/);
+await s.goto(url); await s.reload(); await bereit(); assert.equal(await s.locator('#karte').isVisible(), false); assert.equal(await an(), 'skelett');
+};
+teile.Eingebettet = async ({ s }) => {
+// Klein in einer anderen Seite (Baukasten): das Teil ist zu sehen statt der Knöpfe; größer gezogen ist alles da
+await s.setContent(`<body style="margin:0"><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
+const f = await (await s.waitForSelector('iframe')).contentFrame();
+await f.waitForFunction(() => window.humanmed?.gewaehlt);
+// Mitte des gewählten Teils, und was dort obenauf liegt
+const mitte = () => f.evaluate(() => {
+  const { e, nr } = humanmed.gewaehlt[0], v = e.teile[nr].box.getCenter(humanmed.steuerung.target.clone()); humanmed.steuerung.object.updateMatrixWorld(); v.project(humanmed.steuerung.object);
+  const r = document.querySelector('canvas').getBoundingClientRect(), x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
+  return { x, y, da:document.elementFromPoint(x, y)?.id };
+});
+for (const knopf of [null, 'Hinten', 'Vorn']) {
+  if (knopf) await f.getByRole('button', { name:knopf }).click();
+  assert.equal((await mitte()).da, 'buehne', 'verdeckt');
+}
+assert.equal(await f.locator('#kName').innerText(), 'Oberschenkelknochen');
+for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await f.locator(w).isVisible(), false, w);
+await s.setViewportSize({ width:760, height:780 }); await s.evaluate(() => { document.querySelector('iframe').style.width = '760px'; }); await s.waitForTimeout(300);
+assert.equal((await mitte()).da, 'buehne', 'quer verdeckt');
+await s.evaluate(() => { document.querySelector('iframe').style.cssText = 'border:0;width:390px;height:640px'; });
+await f.waitForFunction(() => innerHeight === 640 && !document.documentElement.classList.contains('klein-drin'));
+for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await f.locator(w).isVisible(), true, w);
+await s.waitForTimeout(300); assert.equal((await mitte()).da, 'buehne', 'groß verdeckt');
+};
+teile.OhneNetz = async ({ s, kontext, bereit }) => {
+const namen = fs.readdirSync('modelle'), fehlt = () => s.evaluate(async namen => { const da = (await (await caches.open('humanmed-6')).keys()).map(k => k.url); return namen.filter(n => !da.some(u => u.endsWith('/modelle/' + n))); }, namen);
+for (let i = 0; i < 60 && (await fehlt()).length; i++) await s.waitForTimeout(500);
+assert.deepEqual(await fehlt(), [], 'nicht für unterwegs gespeichert');
 await kontext.setOffline(true);
 await s.reload(); await bereit();
 await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });
-assert.deepEqual(fehler, []);
-console.log('Alles in Ordnung');
+};
+const wahl = Object.entries(teile).filter(([name]) => !process.argv[2] || name.startsWith(process.argv[2]));
+assert.ok(wahl.length, 'Diesen Teil gibt es nicht');
+const schief = [], alleBewegungen = wahl.filter(([name]) => name.startsWith('Bewegungen')).length === 3;
+// höchstens vier zugleich, sonst bremsen sie sich gegenseitig
+await Promise.all([1, 2, 3, 4].map(async () => { for (let w; (w = wahl.shift());) await starte(w[1]).then(t => console.log(w[0], 'gut', t), f => { console.error(w[0], 'SCHIEF', f); schief.push(w[0]); }); }));
 await browser.close(); server.close();
+if (alleBewegungen && !schief.length) for (let i = 0; i < 33; i++) assert.ok(bewegt.has(i), 'Gelenk ' + i + ' bewegt sich nie');
+if (schief.length) process.exit(1);
+console.log('Alles in Ordnung');

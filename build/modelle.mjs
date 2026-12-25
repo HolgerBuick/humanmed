@@ -234,7 +234,8 @@ for (const z of fs.readFileSync(new URL('namen.csv', import.meta.url), 'utf8').s
 function benenne(roh) {
   let kern = roh, seite = '';
   const m = roh.match(/^(.*?)([lr])$/);
-  if (m && !namen.has(norm(roh))) kern = m[1], seite = m[2];
+  // „Tibial“ ist die linke Tibia, nicht das lateinische „tibialis“; ebenso Fibular und Ulnar
+  if (m && (!namen.has(norm(roh)) || /^(Tibia|Fibula|Ulna)$/.test(m[1]))) kern = m[1], seite = m[2];
   kern = kern.replace(/_/g, ' ').replace(/[()*]/g, '').trim();
   const e = namen.get(norm(kern));
   return { en:e?.en.replace(/[()]/g,'') || kern, la:e?.la.replace(/[()]/g,'') || '', s:seite };
