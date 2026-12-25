@@ -47,7 +47,7 @@ assert.match(await s.locator('#kName').innerText(), /Oberschenkelknochen/);
 await s.click('#kZu'); await s.click('[data-blick="0,0,1"]'); await s.waitForTimeout(1500);
 let getroffen = false;
 for (let y = 150; y < 600 && !getroffen; y += 12) { await s.mouse.click(195, y); getroffen = await s.locator('#karte').isVisible(); }
-assert.ok(getroffen, 'Antippen findet nichts');
+assert.ok(getroffen, 'Antippen findet nichts'); assert.equal(await s.evaluate(() => location.hash), '', 'Allein bleibt die Adresse, wie sie ist');
 await s.click('#kZu'); await s.click('[data-blatt="bewegen"]');
 await s.waitForSelector('[data-lauf]');
 assert.equal(await s.locator('[data-lauf]').count(), 21);
@@ -163,7 +163,7 @@ await s.goto(url); await s.reload(); await bereit(); assert.equal(await s.locato
 };
 teile.Eingebettet = async ({ s }) => {
 // Klein in einer anderen Seite (Baukasten): das Teil ist zu sehen statt der Knöpfe; größer gezogen ist alles da
-await s.setContent(`<body style="margin:0"><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
+await s.setContent(`<body style="margin:0"><script>post = []; onmessage = ev => post.push([ev.data.method, ev.data.params.id].join(' ').trim())</script><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
 const f = await (await s.waitForSelector('iframe')).contentFrame();
 await f.waitForFunction(() => window.humanmed?.gewaehlt);
 // Mitte des gewählten Teils, und was dort obenauf liegt
@@ -178,6 +178,21 @@ for (const knopf of [null, 'Hinten', 'Vorn']) {
 }
 assert.equal(await f.locator('#kName').innerText(), 'Oberschenkelknochen');
 for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await f.locator(w).isVisible(), false, w);
+// Rückweg: Antippen meldet der anderen Seite den Eintrag, ein Sprung von außen nicht; danach geht der Sprung zum vorigen Teil wieder
+const post = () => s.evaluate(() => post.splice(0)), tippe = async en => {
+  const [x, y] = await f.evaluate(en => { const t = humanmed.ebenen.skelett.teile.find(t => t.en === en && t.s === 'l'), v = t.box.getCenter(humanmed.steuerung.target.clone()), k = humanmed.steuerung.object;
+    k.updateMatrixWorld(); v.project(k); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * document.querySelector('canvas').clientHeight]; }, en);
+  await s.mouse.click(x, y); await s.waitForFunction(() => post.length); return post(); };
+await s.waitForFunction(() => post.length); assert.deepEqual(await post(), ['bereit']);
+await s.waitForTimeout(800);
+assert.deepEqual(await tippe('Femur'), ['gewaehlt skeletal-system/femur']);
+await f.evaluate(() => { humanmed.steuerung.target.y -= 30; humanmed.steuerung.object.position.y -= 30; }); await s.waitForTimeout(500);
+assert.deepEqual(await tippe('Tibia'), ['gewaehlt skeletal-system/tibia']); assert.match(await f.locator('#kName').innerText(), /Schienbein/);
+await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#s=skeletal-system/femur');
+await f.waitForFunction(() => humanmed.gewaehlt?.length === 2 && /Oberschenkel/.test(document.querySelector('#kName').textContent)); await s.waitForTimeout(500); assert.deepEqual(await post(), []);
+// Jedes Teil führt höchstens zu einem Eintrag
+const schon = new Set(); for (const [key, [, wo, eigene = wo]] of Object.entries(JSON.parse(fs.readFileSync('modelle/verweise.json')))) for (const [id, l] of Object.entries(eigene)) for (const nr of l) { assert.ok(!schon.has(id + nr), key); schon.add(id + nr); }
+assert.ok(schon.size > 2400);
 await s.setViewportSize({ width:760, height:780 }); await s.evaluate(() => { document.querySelector('iframe').style.width = '760px'; }); await s.waitForTimeout(300);
 assert.equal((await mitte()).da, 'buehne', 'quer verdeckt');
 await s.evaluate(() => { document.querySelector('iframe').style.cssText = 'border:0;width:390px;height:640px'; });

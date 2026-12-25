@@ -1,6 +1,7 @@
 // Welche Teile des 3D-Modells gehören zu welchem Eintrag der Lern-App (colab-knowledge-graph)?
 // Damit findet ein Link wie #s=skeletal-system/femur das richtige Teil.
-// npm run verweise -- [Ordner der Lern-App]  →  modelle/verweise.json: { Eintrag: [deutscher Name, { Ebene: [Nummern der Teile] }] }
+// npm run verweise -- [Ordner der Lern-App]  →  modelle/verweise.json: { Eintrag: [deutscher Name, { Ebene: [Nummern der Teile] }, eigene] }
+// eigene: beim Antippen führen diese Teile zu diesem Eintrag; fehlt, wenn es genau die Teile davor sind. Jedes Teil steht nur einmal.
 // Nach neuen Modellen oder neuen Einträgen erneut ausführen.
 import { readFileSync, writeFileSync } from 'node:fs';
 const APP = process.argv[2] || '../colab-knowledge-graph/learning-app';
@@ -161,7 +162,9 @@ for (const [key, m] of Object.entries(teile)) {
 }
 const fertig = Object.fromEntries(Object.keys(alles).sort().map(key => { const [d, id] = key.split('/');
   for (const l of Object.values(alles[key])) l.sort((a, b) => a - b);
-  return [key, [daten[d].de.get(id).name, alles[key]]]; }));
+  const tippen = {}; for (const m of [ungefaehr[key], eigen[key]]) for (const [ebene, l] of Object.entries(m ?? {})) tippen[ebene] = [...tippen[ebene] ?? [], ...l].sort((a, b) => a - b);
+  const gleich = Object.keys(tippen).length === Object.keys(alles[key]).length && Object.entries(alles[key]).every(([ebene, l]) => String(tippen[ebene]) === String(l));
+  return [key, [daten[d].de.get(id).name, alles[key], ...gleich ? [] : [tippen]]]; }));
 writeFileSync('modelle/verweise.json', JSON.stringify(fertig));
 console.log(Object.keys(fertig).length, 'Einträge der Lern-App haben etwas im 3D-Modell, davon', Object.keys(eigen).length, 'ein eigenes Teil');
 if (unbekannt.size) console.log('Ziele nicht gefunden:', [...unbekannt].join(' | '));

@@ -308,7 +308,7 @@ addEventListener('pointerup', ev => {
     const t = treffer(ev.clientX, ev.clientY), zeit = ev.timeStamp; // Zeit des Tippens, nicht des Rechnens: langsame Geräte
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
-    if (o) oeffne(o.ort, o.s); else waehle(t?.e, t?.nr);
+    if (o) oeffne(o.ort, o.s); else { waehle(t?.e, t?.nr); if (t) sagWeiter(t.e, t.nr); }
   }
   start = null;
 });
@@ -334,7 +334,7 @@ $('#funde').onclick = async ev => {
   const e = ebenen[id]; if (!e.mesh) return;
   if (ort && !gehoert(ort.def, ort.s, ort.szene, id, e.teile[nr])) { verlasse(); await zeige(id, true); }
   weg.delete(kennung(e, +nr)); if (!nur?.has(kennung(e, +nr))) nur = null;
-  filtereAlle(); waehle(e, +nr); heran(gewaehlt);
+  filtereAlle(); waehle(e, +nr); heran(gewaehlt); sagWeiter(e, +nr);
 };
 
 // ---------- Einzelansichten ----------
@@ -565,6 +565,20 @@ function vonHinten(teile) {
   }
   return hinten > 0;
 }
+// Rückweg: Steckt HumanMed in einer anderen Seite (Baukasten), erfährt sie, welcher Eintrag zum angetippten Teil gehört.
+const DRIN = parent !== window, anSeite = (method, params = {}) => { if (DRIN) parent.postMessage({ jsonrpc:'2.0', method, params }, '*'); };
+let rueck; // Kennung des Teils → Eintrag
+async function sagWeiter(e, nr) {
+  if (!DRIN) return;
+  const n = ++sprung;
+  try { verweise ??= json('verweise.json'); rueck ??= new Map(Object.entries(await verweise).flatMap(([key, [, wo, eigene = wo]]) => Object.entries(eigene).flatMap(([id, l]) => l.map(x => [id + x, key])))); }
+  catch (f) { console.error(f); verweise = null; return; }
+  if (n !== sprung) return; // inzwischen etwas anderes
+  const key = rueck.get(kennung(e, nr));
+  if (!key) return melde('Dazu gibt es noch keinen Text.');
+  history.replaceState(null, '', '#s=' + key); // sonst bliebe ein späterer Link auf das vorige Teil ohne Wirkung
+  anSeite('gewaehlt', { id:key });
+}
 addEventListener('hashchange', vonLink);
 let warKlein = kleinDrin();
 addEventListener('resize', () => {
@@ -610,4 +624,5 @@ blick();
 await zeige('skelett', true);
 await vonLink();
 $('#laden').hidden = true;
+anSeite('bereit');
 window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };

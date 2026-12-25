@@ -22,6 +22,8 @@ Die Dateien unter `modelle/` entstehen aus den FBX-Dateien von
     npm run modelle -- /pfad/zu/FBX
 
 Andere Seiten können auf ein Körperteil verlinken: `…/humanmed/#s=skeletal-system/femur` springt hin und hebt es hervor.
+Steckt HumanMed als Rahmen in einer anderen Seite, meldet es ihr beim Start `bereit` und beim Antippen `gewaehlt` mit der Kennung
+(`postMessage`, `{ jsonrpc:'2.0', method, params:{ id } }`).
 Welche Kennung zu welchen Teilen gehört, steht in `modelle/verweise.json`; sie entsteht aus dem Ordner der Lern-App:
 
     npm run verweise -- /pfad/zur/Lern-App
