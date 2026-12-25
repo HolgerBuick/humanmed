@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DE } from './deutsch.js';
+import { ORTE, boxVon, gehoert, ortFuer } from './orte.js';
 
 const $ = s => document.querySelector(s);
 const EBENEN = [
@@ -25,20 +26,22 @@ async function entpacke(name) {
 const renderer = new THREE.WebGLRenderer({ canvas:$('#buehne'), antialias:true, alpha:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const szene = new THREE.Scene();
-const kamera = new THREE.PerspectiveCamera(32, 1, 1, 3000);
+const kamera = new THREE.PerspectiveCamera(32, 1, .5, 3000);
 const steuerung = new OrbitControls(kamera, renderer.domElement);
-steuerung.enableDamping = true; steuerung.zoomToCursor = true; steuerung.minDistance = 8; steuerung.maxDistance = 900;
+steuerung.enableDamping = true; steuerung.zoomToCursor = true; steuerung.minDistance = 3; steuerung.maxDistance = 900;
 szene.add(new THREE.HemisphereLight('#ffffff', '#38404f', 1.7));
 const licht = new THREE.DirectionalLight('#fff6ec', 1.6); licht.position.set(60, 90, 160);
 kamera.add(licht); szene.add(kamera);
 
-let schmutzig = true, lauf = null; // lauf: die gerade gespielte Bewegung
+let schmutzig = true, lauf = null, ort = null; // lauf: die gespielte Bewegung, ort: die offene Einzelansicht
 const neu = () => { schmutzig = true; };
 steuerung.addEventListener('change', neu);
-// Solange „Bewegen“ offen ist, endet die Bühne über dem Feld, damit man den ganzen Körper sieht.
+// Auf breiten Bildschirmen stehen offene Felder links neben dem Körper (gleiche Bedingung wie in seite.html).
+const breit = matchMedia('(min-width:901px), (max-height:500px) and (min-width:600px)');
+// Auf schmalen endet die Bühne über dem offenen Feld, damit man den ganzen Körper sieht.
 function groesse() {
-  const feld = ['#bewegen', '#durchsicht'].map($).find(f => !f.hidden);
-  const h = !feld || innerWidth > 900 ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
+  const feld = ['#bewegen', '#durchsicht', '#ort'].map($).find(f => !f.hidden);
+  const h = !feld || breit.matches ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); neu();
@@ -47,8 +50,8 @@ addEventListener('resize', groesse); groesse();
 
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
-  const H = renderer.domElement.clientHeight, oben = 56, unten = H < innerHeight ? 4 : 129;
-  const r = lauf?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
+  const H = renderer.domElement.clientHeight, oben = 56, unten = H < innerHeight ? 4 : H - $('.leiste').getBoundingClientRect().top + 6;
+  const r = lauf?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
   steuerung.target.set(...ziel ?? [r.mitte[0], r.mitte[1] + (oben - unten) / 2 * hoehe / H, r.mitte[2]]);
@@ -67,32 +70,39 @@ G.eltern.forEach((p, i) => {
 szene.add(knochen[0]); szene.updateMatrixWorld(true);
 const skelett = new THREE.Skeleton(knochen);
 const farben = G.farben.map(f => new THREE.Color(f));
+// Teile, die in der Vorlage nur die Farbe ihrer Ebene haben
+const TEILFARBEN = [[/^iris$/i, '#4a7f96'], [/^retina$/i, '#d9805f'], [/^cornea$|^lens$|vitreous|anterior chamber/i, '#bfe0ec'], [/eyeball|sclera|zonular/i, '#f3efe6'],
+  [/^cochlea$|^vestibule$/i, '#c9a7e0'], [/tympanic membrane/i, '#e8b9a6'], [/lacrimal gland/i, '#e3a27a']].map(([r, f]) => [r, new THREE.Color(f)]);
 
 // ---------- Ebenen ----------
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };
 const auswahlModus = { value:0 };
+// Einzelansicht: Ausschnitt (von, bis) und Auseinanderziehen der Teile um eine Mitte
+const schnitt = { von:{ value:new THREE.Vector3(-999,-999,-999) }, bis:{ value:new THREE.Vector3(999,999,999) }, aus:{ value:0 }, mitte:{ value:new THREE.Vector3() } };
 const ebenen = {};
 let deck = {};
 try { deck = JSON.parse(localStorage.getItem('humanmed-deckkraft')) || {}; } catch {}
-const deckVon = id => deck[id] ?? (id === 'haut' ? 35 : 100);
+const deckVon = id => ort?.deck[id] ?? deck[id] ?? (id === 'haut' ? 35 : 100);
 
 function material(e) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62, metalness:0, side:THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uEbene:{ value:e.nr } });
+    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uEbene:{ value:e.nr }, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float teil; attribute float regung; uniform sampler2D uStand; uniform float uHerz, uAtem; uniform vec3 uMitte;
+        uniform sampler2D uMitten; uniform float uAus; uniform vec3 uZentrum; varying vec3 vRuhe;
         varying vec4 vStand; flat varying int vTeil;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vTeil = int(teil + .5); vStand = texelFetch(uStand, ivec2(vTeil, 0), 0);
         if (regung > 0. && regung < 1.5) transformed = uMitte + (transformed - uMitte) * (1. - .09 * uHerz);
-        else if (regung > 1.5) { vec3 c = vec3(uMitte.x * .2, uMitte.y, uMitte.z * .3); transformed = c + (transformed - c) * (1. + .06 * uAtem); }`);
+        else if (regung > 1.5) { vec3 c = vec3(uMitte.x * .2, uMitte.y, uMitte.z * .3); transformed = c + (transformed - c) * (1. + .06 * uAtem); }
+        vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform int uWahl, uEbene; varying vec4 vStand; flat varying int vTeil;`)
+        uniform int uWahl, uEbene; uniform vec3 uVon, uBis; varying vec3 vRuhe; varying vec4 vStand; flat varying int vTeil;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (vStand.r > .5) discard;`)
+        if (vStand.r > .5 || any(lessThan(vRuhe, uVon)) || any(greaterThan(vRuhe, uBis))) discard;`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (vStand.g > .5) gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.1, .85, 1.), .7), 1.);
         if (uWahl == 1) gl_FragColor = vec4(float(vTeil % 256) / 255., float(vTeil / 256) / 255., float(uEbene + 1) / 255., 1.);`);
@@ -116,10 +126,10 @@ async function lade(id) {
     const mitte = puls.mitte.value;
     let v = 0;
     e.teile = kopf.teile.map((t, nr) => {
-      const box = new THREE.Box3(), p = new THREE.Vector3();
+      const box = new THREE.Box3(), p = new THREE.Vector3(), eigen = id === 'nerven' && TEILFARBEN.find(([r]) => r.test(t.en))?.[1];
       for (let k = 0; k < t.v; k++, v++) {
         teil[v] = nr; box.expandByPoint(p.fromArray(pos, 3*v));
-        farben[col[v]].toArray(farbe, 3*v);
+        (eigen || farben[col[v]]).toArray(farbe, 3*v);
         si[4*v] = skin[3*v]; si[4*v+1] = skin[3*v+1]; sw[4*v] = skin[3*v+2]; sw[4*v+1] = 255 - skin[3*v+2];
         if (id === 'kreislauf' && p.distanceTo(mitte) < 7.5) regung[v] = 1;
         if (id === 'organe' && col[v] === 11) regung[v] = 2;
@@ -136,11 +146,12 @@ async function lade(id) {
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geo.computeVertexNormals();
     e.stand = new THREE.DataTexture(new Uint8Array(e.teile.length * 4), e.teile.length, 1);
-    e.stand.needsUpdate = true;
+    e.mitten = new THREE.DataTexture(new Float32Array(e.teile.flatMap(t => [...t.box.getCenter(new THREE.Vector3()).toArray(), 0])), e.teile.length, 1, THREE.RGBAFormat, THREE.FloatType);
+    e.mitten.needsUpdate = true;
     e.mesh = new THREE.SkinnedMesh(geo, material(e));
     e.mesh.frustumCulled = false; e.mesh.visible = false;
     szene.add(e.mesh); e.mesh.bind(skelett, new THREE.Matrix4());
-    deckkraft(e);
+    deckkraft(e); filtere(e);
     return e;
   })().catch(f => { delete e.versprechen; throw f; });
 }
@@ -188,8 +199,9 @@ function einpassen() {
 }
 $('#deckregler').oninput = ev => {
   const id = ev.target.dataset.deck;
-  deck[id] = +ev.target.value; ev.target.previousElementSibling.textContent = deck[id] + ' %';
+  (ort ? ort.deck : deck)[id] = +ev.target.value; ev.target.previousElementSibling.textContent = ev.target.value + ' %';
   if (ebenen[id]) deckkraft(ebenen[id]);
+  if (ort) return; // in der Einzelansicht gilt es nur dort
   try { localStorage.setItem('humanmed-deckkraft', JSON.stringify(deck)); } catch {}
 };
 document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => blick(b.dataset.blick.split(',').map(Number)));
@@ -197,6 +209,17 @@ document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => blick(b
 // ---------- Auswahl ----------
 const alleTeile = () => Object.values(ebenen).filter(e => e.teile);
 function setze(e, nr, kanal, wert) { e.stand.image.data[4*nr + kanal] = wert ? 255 : 0; e.stand.needsUpdate = true; neu(); }
+// Was ist zu sehen? Von Hand Ausgeblendetes, „Nur das“ und die offene Einzelansicht zusammen
+const weg = new Set(); let nur = null;
+const kennung = (e, nr) => e.id + nr;
+function filtere(e) {
+  for (const t of e.teile) {
+    const k = kennung(e, t.nr);
+    e.stand.image.data[4*t.nr] = weg.has(k) || (nur && nur !== k) || (ort && !gehoert(ort.def, ort.s, ort.szene, e.id, t)) ? 255 : 0;
+  }
+  e.stand.needsUpdate = true; neu();
+}
+function filtereAlle() { alleTeile().forEach(filtere); $('#alles').hidden = !nur && !weg.size; }
 let gewaehlt = null;
 const titel = t => {
   const de = DE[t.en.toLowerCase()];
@@ -204,10 +227,10 @@ const titel = t => {
 };
 const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 function waehle(e, nr) {
-  if (e) for (const id of ['bewegen','durchsicht']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
+  if (e) for (const id of ['bewegen','durchsicht','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   if (gewaehlt) setze(gewaehlt.e, gewaehlt.nr, 1, false);
   gewaehlt = e ? { e, nr } : null;
-  $('#karte').hidden = !e;
+  $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#durchsicht').hidden;
   if (!e) return;
   setze(e, nr, 1, true);
   const t = e.teile[nr], h = titel(t);
@@ -215,23 +238,23 @@ function waehle(e, nr) {
   $('#kLatein').textContent = t.la && t.la !== h ? t.la : '';
   $('#kEnglisch').textContent = t.en !== h ? t.en : '';
   $('#kSystem').textContent = EBENEN[e.nr][1];
+  const o = ortFuer(e.id, t, ort?.def.id);
+  $('#kOrt').hidden = !o; $('#kOrt').textContent = o ? `🔍 ${o.ort.name} einzeln ansehen` : '';
+  $('#kOrt').onclick = () => oeffne(o.ort, o.s);
 }
 $('#kZu').onclick = () => waehle(null);
-$('#kWeg').onclick = () => { const { e, nr } = gewaehlt; waehle(null); setze(e, nr, 0, true); $('#alles').hidden = false; };
-$('#kNur').onclick = () => {
-  const { e, nr } = gewaehlt;
-  for (const x of alleTeile()) for (const t of x.teile) setze(x, t.nr, 0, x !== e || t.nr !== nr);
-  $('#alles').hidden = false; heran(e, nr);
-};
+$('#kWeg').onclick = () => { const { e, nr } = gewaehlt; waehle(null); weg.add(kennung(e, nr)); filtereAlle(); };
+$('#kNur').onclick = () => { const { e, nr } = gewaehlt; nur = kennung(e, nr); filtereAlle(); heran(e, nr); };
 $('#kHeran').onclick = () => heran(gewaehlt.e, gewaehlt.nr);
-$('#alles').onclick = () => { for (const x of alleTeile()) for (const t of x.teile) setze(x, t.nr, 0, false); $('#alles').hidden = true; };
+$('#alles').onclick = () => { weg.clear(); nur = null; filtereAlle(); };
 function heran(e, nr) {
   const t = e.teile[nr], k = t.gelenk;
   const m = new THREE.Matrix4().multiplyMatrices(knochen[k].matrixWorld, skelett.boneInverses[k]);
-  const c = t.box.getCenter(new THREE.Vector3()).applyMatrix4(m);
+  const c = t.box.getCenter(new THREE.Vector3());
+  c.addScaledVector(c.clone().sub(schnitt.mitte.value), schnitt.aus.value).applyMatrix4(m);
   const r = t.box.getSize(new THREE.Vector3()).length();
   const richtung = kamera.position.clone().sub(steuerung.target);
-  blick(richtung.toArray(), c.toArray(), Math.max(28, r * 2.6));
+  blick(richtung.toArray(), c.toArray(), Math.max(ort ? 6 : 28, r * 2.6));
 }
 
 // Antippen: Ein Pixel unter dem Finger wird mit Kennfarben statt Licht gezeichnet.
@@ -251,7 +274,7 @@ function treffer(x, y) {
   neu();
   return p[2] ? { e:ebenen[EBENEN[p[2]-1][0]], nr:p[0] + 256 * p[1] } : null;
 }
-let start = null, finger = 0;
+let start = null, finger = 0, letzter = null; // letzter: das vorige Antippen, für Doppeltippen
 // Geht das Loslassen eines Fingers verloren (Anruf, Systemgeste), zählte der nächste als zweiter und Drehen ginge nicht mehr.
 addEventListener('pointerdown', ev => {
   if (!ev.isPrimary) return;
@@ -263,7 +286,10 @@ addEventListener('pointerup', ev => {
   finger = Math.max(0, finger - 1);
   if (!start || ev.target !== renderer.domElement) return;
   if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 8 && performance.now() - start[2] < 500) {
-    const t = treffer(ev.clientX, ev.clientY); waehle(t?.e, t?.nr);
+    const t = treffer(ev.clientX, ev.clientY), zeit = performance.now();
+    const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
+    letzter = { zeit, x:ev.clientX, y:ev.clientY };
+    if (o) oeffne(o.ort, o.s); else waehle(t?.e, t?.nr);
   }
   start = null;
 });
@@ -287,8 +313,67 @@ $('#funde').onclick = async ev => {
   $('#funde').innerHTML = ''; $('#suche').value = ''; $('#suche').blur();
   await zeige(id, true);
   const e = ebenen[id]; if (!e.mesh) return;
-  setze(e, +nr, 0, false); waehle(e, +nr); heran(e, +nr);
+  if (ort && !gehoert(ort.def, ort.s, ort.szene, id, e.teile[nr])) { verlasse(); await zeige(id, true); }
+  weg.delete(kennung(e, +nr)); if (nur !== kennung(e, +nr)) nur = null;
+  filtereAlle(); waehle(e, +nr); heran(e, +nr);
 };
+
+// ---------- Einzelansichten ----------
+$('#orte').innerHTML = '<p class="klein">Ein Körperteil allein ansehen. Schneller geht es mit Doppeltippen auf den Körper.</p><div class="reihe">'
+  + ORTE.map(o => `<button type="button" data-ort="${o.id}">${o.kurz}</button>`).join('') + '</div>';
+$('#orte').onclick = ev => { const b = ev.target.closest('[data-ort]'); if (b) oeffne(ORTE.find(o => o.id === b.dataset.ort), 1); };
+let vorOrt = null; // eingeschaltete Ebenen und Blick vor der Einzelansicht
+function schliesseBlaetter() {
+  document.querySelectorAll('.blatt').forEach(x => { x.hidden = true; });
+  document.querySelectorAll('[data-blatt]').forEach(x => x.setAttribute('aria-expanded', false));
+}
+async function oeffne(def, s) {
+  waehle(null); schliesseBlaetter(); modus(null); weg.clear(); nur = null;
+  vorOrt ??= { an:EBENEN.map(e => e[0]).filter(id => ebenen[id]?.an), richtung:kamera.position.clone().sub(steuerung.target).toArray() };
+  ort = { def, s, deck:{}, szene:def.szenen[0] };
+  document.documentElement.classList.add('einzeln');
+  $('#oName').textContent = def.name;
+  $('#oSeite').hidden = !def.seitig; $('#oSeite').textContent = s < 0 ? 'Rechts' : 'Links';
+  $('#oSzenen').innerHTML = def.szenen.map((z, i) => `<button type="button" data-szene="${i}">${z.name}</button>`).join('');
+  const [a, b] = boxVon(def, s); schnitt.von.value.set(...a); schnitt.bis.value.set(...b);
+  await zeigeSzene(0);
+}
+async function zeigeSzene(i) {
+  const o = ort, z = o.szene = o.def.szenen[i];
+  o.deck = Object.fromEntries(EBENEN.map(([id]) => [id, z.deck?.[id] ?? 100])); weg.clear(); nur = null;
+  document.querySelectorAll('[data-szene]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.szene === i));
+  $('#ort').hidden = false;
+  await Promise.all(EBENEN.map(([id]) => zeige(id, id in z.teile)));
+  if (ort !== o || o.szene !== z) return; // inzwischen weitergetippt
+  alleTeile().forEach(deckkraft); filtereAlle();
+  // Rahmen um das, was wirklich zu sehen ist
+  const kasten = new THREE.Box3();
+  for (const e of alleTeile()) for (const t of e.teile) if (gehoert(o.def, o.s, z, e.id, t)) kasten.union(t.box);
+  kasten.intersect(new THREE.Box3(schnitt.von.value, schnitt.bis.value));
+  const g = kasten.getSize(new THREE.Vector3()), m = kasten.getCenter(schnitt.mitte.value);
+  o.kasten = { g, m:m.toArray() };
+  ziehe(z.weit ?? 0); $('#oAus').value = (z.weit ?? 0) * 100;
+  groesse();
+  const [x, y, t] = z.blick ?? [.3,.1,1]; blick([z.halb ? x : x * o.s, y, t]);
+}
+function ziehe(aus) {
+  schnitt.aus.value = aus;
+  const { g, m } = ort.kasten, k = (1 + aus) * 1.08;
+  ort.rahmen = { hoch:Math.max(g.y, Math.min(g.x, g.z) * .6) * k, breit:Math.hypot(g.x, g.z) * .92 * k, tief:Math.min(g.x, g.z) * .4 * k, mitte:m };
+}
+$('#oSzenen').onclick = ev => { const b = ev.target.closest('button'); if (b) zeigeSzene(+b.dataset.szene); };
+$('#oSeite').onclick = async () => { const { def, s, szene } = ort; await oeffne(def, -s); if (szene !== def.szenen[0]) zeigeSzene(def.szenen.indexOf(szene)); };
+$('#oAus').oninput = ev => { if (ort.kasten) { ziehe(ev.target.value / 100); blick(kamera.position.clone().sub(steuerung.target).toArray()); } };
+function verlasse() {
+  if (!ort) return;
+  ort = null; waehle(null); weg.clear(); nur = null; schliesseBlaetter();
+  document.documentElement.classList.remove('einzeln');
+  schnitt.von.value.setScalar(-999); schnitt.bis.value.setScalar(999); schnitt.aus.value = 0;
+  const { an, richtung } = vorOrt; vorOrt = null;
+  EBENEN.forEach(([id]) => zeige(id, an.includes(id)));
+  alleTeile().forEach(deckkraft); filtereAlle(); groesse(); blick(richtung);
+}
+$('#zurueck').onclick = verlasse;
 
 // ---------- Bewegen ----------
 const rad = THREE.MathUtils.degToRad;
@@ -374,12 +459,15 @@ function modus(art) {
   lauf = l;
   if (!l) { for (const s of ['links','rechts']) Object.assign(haltung[s], leer()); stelle(); zeigeRegler(); }
   $('#spieler').hidden = !l; $('#hand').hidden = art !== 'selbst'; $('#ruhe').hidden = !l;
+  $('#wahl').hidden = !art; $('#laufName').textContent = l ? l.name : 'Selbst bewegen';
+  $('#bewegen').classList.toggle('zu', !!art); // schmaler Bildschirm: Liste einklappen, damit der Körper Platz hat
   $('#selbst').setAttribute('aria-pressed', art === 'selbst');
   document.querySelectorAll('[data-lauf]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lauf === l?.id));
   groesse();
-  if (l) blick(l.blick); else if (hatte) blick();
+  if (l) blick(l.blick); else if (hatte) blick(); else if (!$('#bewegen').hidden) blick(kamera.position.clone().sub(steuerung.target).toArray());
 }
-$('#ruhe').onclick = () => { modus($('#hand').hidden ? null : 'selbst'); $('#laeufe').scrollTo({ left:0, behavior:'smooth' }); };
+$('#ruhe').onclick = () => modus($('#hand').hidden ? null : 'selbst');
+$('#andere').onclick = () => { $('#bewegen').classList.remove('zu'); einpassen(); };
 $('#selbst').onclick = () => { const an = $('#hand').hidden; modus(an ? 'selbst' : null); };
 $('#halt').onclick = () => halte(spielt);
 $('#tempo').onclick = () => { tempo = (tempo + 1) % TEMPO.length; $('#tempo').textContent = TEMPO[tempo][1]; $('#tempo').setAttribute('aria-label', 'Tempo: ' + TEMPO[tempo][2]); };
@@ -393,6 +481,7 @@ async function zeigeLaeufe() {
   try {
     const liste = Object.values(await holeBewegungen());
     if (!$('[data-lauf]')) $('#laeufe').insertAdjacentHTML('beforeend', liste.map(l => `<button type="button" data-lauf="${l.id}" aria-pressed="false">${l.name}</button>`).join(''));
+    einpassen();
   } catch (f) { console.error(f); melde('Bewegungen konnten nicht geladen werden. Besteht eine Verbindung?', 5000); }
 }
 let leben = false;
@@ -415,9 +504,9 @@ renderer.setAnimationLoop(zeit => {
 // ---------- Menü: installieren, herunterladen, teilen ----------
 document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   const blatt = $('#' + b.dataset.blatt), auf = blatt.hidden;
-  document.querySelectorAll('.blatt').forEach(x => { x.hidden = true; });
-  document.querySelectorAll('[data-blatt]').forEach(x => x.setAttribute('aria-expanded', false));
+  schliesseBlaetter(); if (auf && blatt.id === 'bewegen') verlasse();
   blatt.hidden = !auf; if (auf) waehle(null);
+  $('#ort').hidden = !ort || auf;
   document.querySelectorAll(`[data-blatt="${b.dataset.blatt}"]`).forEach(x => x.setAttribute('aria-expanded', auf));
   if (auf && blatt.id === 'bewegen') zeigeLaeufe();
   einpassen();
@@ -449,4 +538,4 @@ else if ('serviceWorker' in navigator) {
 blick();
 await zeige('skelett', true);
 $('#laden').hidden = true;
-window.humanmed = { steuerung, deck, zeige, blick, ebenen, treffer, waehle, heran, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
+window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, get ort() { return ort; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, heran, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };

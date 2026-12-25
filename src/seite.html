@@ -29,23 +29,29 @@ h1 { margin:0; font-size:18px; letter-spacing:-.01em; } h1 span { color:var(--ak
 #funde small { display:block; color:var(--leise); } #funde .leer { padding:12px 14px; color:var(--leise); }
 .blicke { position:fixed; right:10px; top:calc(62px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:6px; }
 .blicke button { width:58px; padding:0; font-size:12px; }
-#alles { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); border-color:var(--akzent); }
+.links { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); display:flex; flex-direction:column; align-items:flex-start; gap:6px; } .links button { border-color:var(--akzent); }
 footer { position:fixed; left:0; right:0; bottom:0; display:flex; flex-direction:column; gap:8px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); pointer-events:none; }
 footer > * { pointer-events:auto; }
-#ebenen, .leiste { display:flex; gap:6px; overflow-x:auto; padding:0 10px; scrollbar-width:none; max-width:100%; align-self:center; }
-#ebenen button, .leiste button { flex:none; }
-#ebenen i { display:inline-block; width:10px; height:10px; margin-right:7px; border-radius:50%; background:var(--f); opacity:.35; }
+/* Nichts wird seitlich weggeschoben: mit der Maus käme man sonst nicht heran. */
+#ebenen, .leiste { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; padding:0 10px; width:100%; max-width:560px; align-self:center; }
+#ebenen button { min-height:36px; padding:0 4px; font-size:13px; white-space:nowrap; }
+.leiste button { min-height:48px; padding:3px 2px; border-radius:16px; font-size:12px; line-height:1.25; } .leiste b { display:block; font-size:17px; font-weight:400; }
+.leiste [aria-expanded="true"] { border-color:var(--akzent); }
+.einzeln #ebenen, :root:not(.einzeln) #zurueck { display:none; }
+#ebenen i { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:50%; background:var(--f); opacity:.35; }
 #ebenen [aria-pressed="true"] i { opacity:1; }
 .laedt { animation:blinken .7s infinite alternate; } @keyframes blinken { to { opacity:.4; } }
-.blatt, #karte { align-self:center; width:min(520px, 100% - 20px); max-height:46dvh; overflow:auto; padding:14px 16px; border:1px solid var(--rand); border-radius:22px; background:var(--fl); }
+.blatt, .feld, #karte { align-self:center; width:min(520px, 100% - 20px); max-height:46dvh; overflow:auto; padding:14px 16px; border:1px solid var(--rand); border-radius:22px; background:var(--fl); }
 .blatt h2, #karte h2 { margin:0; font-size:18px; line-height:1.25; }
 .reihe { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
-.rolle { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 0 8px; } .rolle button { flex:none; }
 #durchsicht { max-height:34dvh; padding:10px 14px; }
-#bewegen { display:flex; flex-direction:column; gap:6px; width:100%; max-width:720px; max-height:none; padding:0; border:0; border-radius:0; background:none; overflow:visible; }
-#bewegen .rolle { display:flex; gap:6px; margin:0; padding:0 10px; }
-#hand { display:flex; flex-direction:column; gap:6px; }
-.zeile { display:flex; align-items:center; gap:10px; padding:0 10px; } .zeile input { flex:1; min-width:0; } .rund { width:46px; padding:0; flex:none; }
+#bewegen, #ort { display:flex; flex-direction:column; gap:8px; padding:10px; max-height:none; }
+#laeufe, #gelenke, #oSzenen { margin:0; } #laeufe { max-height:42dvh; overflow-y:auto; } #orte .klein { margin:0; }
+#laeufe button, #gelenke button, #oSzenen button { min-height:38px; padding:0 11px; font-size:14px; }
+#bewegen.zu #laeufe { display:none; }
+#hand { display:flex; flex-direction:column; gap:8px; }
+.kopfzeile { display:flex; align-items:center; gap:6px; } .kopfzeile b { flex:1; min-width:0; font-size:16px; } .kopfzeile button { min-height:38px; padding:0 12px; font-size:13px; }
+.zeile { display:flex; align-items:center; gap:10px; } .zeile input { flex:1; min-width:0; } .rund { width:46px; padding:0; flex:none; }
 #deckregler { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:4px 18px; }
 label { display:block; font-size:13px; color:var(--leise); } input[type=range] { display:block; width:100%; height:28px; accent-color:var(--akzent); }
 #karte p { margin:2px 0 0; } #kLatein { font-style:italic; } #kEnglisch, #kSystem { color:var(--leise); font-size:13px; }
@@ -53,7 +59,20 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 .klein { font-size:12.5px; color:var(--leise); } .klein a { color:var(--akzent); }
 #laden, #meldung { position:fixed; left:50%; translate:-50% 0; top:45%; padding:10px 18px; border-radius:18px; background:var(--fl); text-align:center; max-width:92vw; }
 #meldung { top:auto; bottom:130px; z-index:9; } #meldung:empty { display:none; }
+#kOrt { width:100%; border-color:var(--akzent); background:#17424a; }
 @media (max-width:520px) { h1 { font-size:15px; } }
+/* Breit oder Handy quer: Felder links neben dem Körper (gleiche Bedingung wie „breit“ in app.js) */
+@media (min-width:901px), (max-height:500px) and (min-width:600px) {
+  #ebenen { grid-template-columns:repeat(8, minmax(0, 1fr)); max-width:900px; }
+  .blatt, #karte, #ort, #bewegen { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); width:min(340px, 36vw); max-height:calc(100dvh - 184px); overflow-y:auto; }
+  #laeufe { max-height:none; } #bewegen.zu #laeufe { display:flex; order:9; } #andere { display:none; }
+  #deckregler { grid-template-columns:1fr; }
+  .links { left:calc(min(340px, 36vw) + 20px); }
+}
+@media (max-height:500px) and (min-width:600px) {
+  .leiste button { min-height:36px; } .leiste b { display:inline; font-size:14px; } .blicke button { min-height:36px; }
+  .blatt, #karte, #ort, #bewegen { max-height:calc(100dvh - 160px); padding:8px 10px; }
+}
 </style>
 </head>
 <body>
@@ -71,22 +90,24 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
   <button type="button" data-blick="0,0,-1">Hinten</button>
   <button type="button" data-blick="1,0,0">Seite</button>
 </div>
-<button type="button" id="alles" hidden>Alles wieder zeigen</button>
+<div class="links"><button type="button" id="zurueck">← Ganzer Mensch</button><button type="button" id="alles" hidden>Alles wieder zeigen</button></div>
 <div id="laden">Körper wird geladen …</div>
 <div id="meldung" role="status"></div>
 <footer>
   <section id="karte" hidden aria-live="polite">
     <h2 id="kName"></h2><p id="kLatein" lang="la"></p><p id="kEnglisch" lang="en"></p><p id="kSystem"></p>
-    <div class="reihe"><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><button type="button" id="kZu">Schließen</button></div>
+    <div class="reihe"><button type="button" id="kOrt" hidden></button><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><button type="button" id="kZu">Schließen</button></div>
   </section>
   <section class="blatt" id="bewegen" hidden aria-label="Bewegen">
-    <div class="rolle" id="laeufe"><button type="button" id="ruhe" hidden>⟲ Grundstellung</button><button type="button" id="selbst" aria-pressed="false">✋ Selbst</button></div>
+    <div class="kopfzeile" id="wahl" hidden><b id="laufName"></b><button type="button" id="ruhe" hidden>⟲ Zurück</button><button type="button" id="andere">Andere</button></div>
+    <div class="reihe" id="laeufe"><button type="button" id="selbst" aria-pressed="false">✋ Selbst bewegen</button></div>
     <div class="zeile" id="spieler" hidden><button type="button" class="rund" id="halt" aria-label="Anhalten">⏸</button><input type="range" id="stand" min="0" max="1000" value="0" aria-label="Stelle in der Bewegung"><button type="button" class="rund" id="tempo" aria-label="Tempo: normal">1×</button></div>
     <div id="hand" hidden>
-      <div class="rolle" id="gelenke"></div>
+      <div class="reihe" id="gelenke"></div>
       <div class="zeile"><input type="range" id="regler" aria-label="Gelenk bewegen"><button type="button" id="wer">Beide</button></div>
     </div>
   </section>
+  <section class="blatt" id="orte" hidden aria-label="Einzelne Körperteile"></section>
   <section class="blatt" id="durchsicht" hidden>
     <p class="klein" style="margin:0 0 6px">Deckkraft: nach links wird die Ebene durchsichtig.</p>
     <div id="deckregler"></div>
@@ -94,12 +115,17 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
   <section class="blatt" id="menue" hidden>
     <h2>HumanMed</h2>
     <div class="reihe"><button type="button" id="installieren">Als App installieren</button><a class="knopf" id="datei" href="humanmed.html" download="HumanMed.html">Als Datei herunterladen (15 MB)</a><button type="button" id="teilen">Teilen</button></div>
-    <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen.</p>
+    <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen, Doppeltippen öffnet den Körperteil einzeln.</p>
     <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
     <p class="klein">Die Bewegungen sind an echten Menschen aufgezeichnet und auf 16 Gelenke dieses Körpers übertragen. Finger, Schulterblätter und einzelne Wirbel bewegen sich dabei nicht für sich. The data used in this project was obtained from <a href="http://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217. BVH-Fassung: Bruce Hahne, cgspeed.com.</p>
     <p class="klein">3D-Modelle, vereinfacht und bearbeitet: <a href="https://www.z-anatomy.com/">Z-Anatomy</a>, The open source atlas of anatomy, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; beruht auf BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>. Darin auch: Cranial Nerves and Foramina (University of Dundee, CAHID, CC BY 4.0), Anatomy of the Inner Ear (University of Dundee School of Medicine, CC BY-NC-SA 4.0), Kidney (lissiecowley, CC BY-NC 4.0), Brainder und White matter (University of Washington).</p>
   </section>
-  <div class="leiste"><button type="button" data-blatt="bewegen" aria-expanded="false">🚶 Bewegen</button><button type="button" data-blatt="durchsicht" aria-expanded="false">◐ Durchsicht</button><button type="button" id="leben" aria-pressed="false">♥ Herz und Atmung</button></div>
+  <section id="ort" class="feld" hidden aria-label="Einzelansicht">
+    <div class="kopfzeile"><b id="oName"></b><button type="button" id="oSeite">Links</button></div>
+    <div class="reihe" id="oSzenen"></div>
+    <label class="zeile">Auseinander<input type="range" id="oAus" min="0" max="150" value="0"></label>
+  </section>
+  <div class="leiste"><button type="button" data-blatt="orte" aria-expanded="false"><b>🔍</b> Körperteile</button><button type="button" data-blatt="bewegen" aria-expanded="false"><b>🚶</b> Bewegen</button><button type="button" data-blatt="durchsicht" aria-expanded="false"><b>◐</b> Durchsicht</button><button type="button" id="leben" aria-pressed="false"><b>♥</b> Herzschlag</button></div>
   <nav id="ebenen" aria-label="Körpersysteme ein- und ausblenden"></nav>
 </footer>
 <!--SKRIPT-->

@@ -9,6 +9,7 @@
 ## Aufbau
 
 - `src/app.js`, `src/seite.html`, `src/deutsch.js`: die App. `npm run seite` baut `index.html` und `humanmed.html` (nicht eingecheckt, Pages baut sie selbst).
+- `src/orte.js`: Einzelansichten (Kopf, Herz, Hand …); neue Ansichten nur dort eintragen. Nichts in der Bedienung darf seitlich gewischt werden müssen (der Test prüft das).
 - `build/modelle.mjs`: erzeugt `modelle/` aus den FBX-Dateien von Z-Anatomy, inklusive Gelenkzuordnung.
 - `npm test`: Rauchtest im Browser.
 - Lizenzangaben (LIZENZEN.md und im Menü der App) müssen erhalten bleiben.
