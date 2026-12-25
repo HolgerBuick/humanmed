@@ -41,8 +41,8 @@ footer > * { pointer-events:auto; }
 .blatt h2, #karte h2 { margin:0; font-size:18px; line-height:1.25; }
 .reihe { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
 .rolle { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 0 8px; } .rolle button { flex:none; }
-#bewegen { max-height:34dvh; padding:10px 14px; }
-#regler { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:4px 18px; }
+#bewegen, #durchsicht { max-height:34dvh; padding:10px 14px; }
+#regler, #deckregler { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:4px 18px; }
 label { display:block; font-size:13px; color:var(--leise); } input[type=range] { display:block; width:100%; height:28px; accent-color:var(--akzent); }
 #karte p { margin:2px 0 0; } #kLatein { font-style:italic; } #kEnglisch, #kSystem { color:var(--leise); font-size:13px; }
 a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; color:inherit; text-decoration:none; }
@@ -81,15 +81,18 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
     <div id="regler"></div>
     <p class="klein">Die Bewegungen sind vereinfacht und zeigen nicht exakt, wie sich Gewebe verformt.</p>
   </section>
+  <section class="blatt" id="durchsicht" hidden>
+    <p class="klein" style="margin:0 0 6px">Deckkraft: nach links wird die Ebene durchsichtig.</p>
+    <div id="deckregler"></div>
+  </section>
   <section class="blatt" id="menue" hidden>
     <h2>HumanMed</h2>
     <div class="reihe"><button type="button" id="installieren">Als App installieren</button><a class="knopf" id="datei" href="humanmed.html" download="HumanMed.html">Als Datei herunterladen (14 MB)</a><button type="button" id="teilen">Teilen</button></div>
-    <label style="margin-top:12px">Muskeln, Organe und Haut durchsichtig<input id="durchsicht" type="range" min="15" max="100" value="100" style="direction:rtl"></label>
     <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen.</p>
     <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
     <p class="klein">3D-Modelle, vereinfacht und bearbeitet: <a href="https://www.z-anatomy.com/">Z-Anatomy</a>, The open source atlas of anatomy, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; beruht auf BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>. Darin auch: Cranial Nerves and Foramina (University of Dundee, CAHID, CC BY 4.0), Anatomy of the Inner Ear (University of Dundee School of Medicine, CC BY-NC-SA 4.0), Kidney (lissiecowley, CC BY-NC 4.0), Brainder und White matter (University of Washington).</p>
   </section>
-  <div class="leiste"><button type="button" data-blatt="bewegen" aria-expanded="false">🚶 Bewegen</button></div>
+  <div class="leiste"><button type="button" data-blatt="bewegen" aria-expanded="false">🚶 Bewegen</button><button type="button" data-blatt="durchsicht" aria-expanded="false">◐ Durchsicht</button></div>
   <nav id="ebenen" aria-label="Körpersysteme ein- und ausblenden"></nav>
 </footer>
 <!--SKRIPT-->

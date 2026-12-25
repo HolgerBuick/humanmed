@@ -33,7 +33,12 @@ assert.ok(getroffen, 'Antippen findet nichts');
 await s.click('#kZu'); await s.click('[data-blatt="bewegen"]');
 for (const l of ['gehen','winken','beuge']) { await s.click(`[data-lauf="${l}"]`); await s.waitForTimeout(500); }
 await s.click('#leben'); await s.click('#ruhe');
-await s.waitForFunction(async () => (await (await caches.open('humanmed-1')).keys()).length >= 14, null, { timeout:120000, polling:1000 });
+await s.click('[data-blatt="durchsicht"]'); await s.click('[data-ebene="muskeln"]');
+await s.locator('[data-deck="muskeln"]').fill('15');
+assert.equal(await s.evaluate(() => humanmed.ebenen.muskeln.mesh.material.opacity), .15);
+await s.screenshot({ path:process.env.BILD || '/tmp/durchsicht.png' });
+await s.click('[data-ebene="muskeln"]'); await s.click('[data-blatt="durchsicht"]');
+await s.waitForFunction(async () => (await (await caches.open('humanmed-2')).keys()).length >= 14, null, { timeout:120000, polling:1000 });
 await kontext.setOffline(true);
 await s.reload(); await bereit();
 await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });

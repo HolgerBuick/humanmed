@@ -37,8 +37,8 @@ const neu = () => { schmutzig = true; };
 steuerung.addEventListener('change', neu);
 // Solange „Bewegen“ offen ist, endet die Bühne über dem Feld, damit man den ganzen Körper sieht.
 function groesse() {
-  const feld = $('#bewegen');
-  const h = feld.hidden || innerWidth > 900 ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
+  const feld = ['#bewegen', '#durchsicht'].map($).find(f => !f.hidden);
+  const h = !feld || innerWidth > 900 ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); neu();
@@ -71,7 +71,9 @@ const farben = G.farben.map(f => new THREE.Color(f));
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };
 const auswahlModus = { value:0 };
 const ebenen = {};
-let durchsicht = 1;
+let deck = {};
+try { deck = JSON.parse(localStorage.getItem('humanmed-deckkraft')) || {}; } catch {}
+const deckVon = id => deck[id] ?? (id === 'haut' ? 35 : 100);
 
 function material(e) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62, metalness:0, side:THREE.DoubleSide });
@@ -144,7 +146,7 @@ async function lade(id) {
 
 function deckkraft(e) {
   if (!e.mesh) return;
-  const a = e.id === 'haut' ? .1 + .25 * durchsicht : e.id === 'muskeln' || e.id === 'organe' ? durchsicht : 1;
+  const a = deckVon(e.id) / 100;
   const m = e.mesh.material;
   if (m.transparent !== a < 1) m.needsUpdate = true;
   m.transparent = a < 1; m.depthWrite = a >= 1; m.opacity = a; e.mesh.renderOrder = e.id === 'haut' ? 3 : a < 1 ? 2 : 0;
@@ -167,10 +169,28 @@ async function zeige(id, an) {
     knopf.classList.remove('laedt');
   }
   if (e.mesh) { e.mesh.visible = e.an; neu(); }
+  regler();
 }
 $('#ebenen').innerHTML = EBENEN.map(([id, name, f]) => `<button type="button" data-ebene="${id}" aria-pressed="false" style="--f:${f}"><i></i>${name}</button>`).join('');
 $('#ebenen').onclick = ev => { const b = ev.target.closest('button'); if (b) zeige(b.dataset.ebene, b.getAttribute('aria-pressed') !== 'true'); };
-$('#durchsicht').oninput = ev => { durchsicht = ev.target.value / 100; Object.values(ebenen).forEach(deckkraft); };
+// Deckkraft je Ebene: ein Regler für jede eingeblendete
+function regler() {
+  $('#deckregler').innerHTML = EBENEN.filter(([id]) => ebenen[id]?.an).map(([id, name]) =>
+    `<label>${name} <output>${deckVon(id)} %</output><input type="range" data-deck="${id}" min="5" max="100" value="${deckVon(id)}"></label>`).join('')
+    || '<p class="klein">Unten ein Körpersystem einschalten.</p>';
+  if (!$('#durchsicht').hidden) einpassen();
+}
+// Bühne an die Höhe eines offenen Felds anpassen und den ganzen Körper wieder zeigen
+function einpassen() {
+  const vorher = renderer.domElement.clientHeight; groesse();
+  if (renderer.domElement.clientHeight !== vorher) blick(kamera.position.clone().sub(steuerung.target).toArray());
+}
+$('#deckregler').oninput = ev => {
+  const id = ev.target.dataset.deck;
+  deck[id] = +ev.target.value; ev.target.previousElementSibling.textContent = deck[id] + ' %';
+  if (ebenen[id]) deckkraft(ebenen[id]);
+  try { localStorage.setItem('humanmed-deckkraft', JSON.stringify(deck)); } catch {}
+};
 document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => blick(b.dataset.blick.split(',').map(Number)));
 
 // ---------- Auswahl ----------
@@ -183,7 +203,7 @@ const titel = t => {
 };
 const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 function waehle(e, nr) {
-  if (e && !$('#bewegen').hidden) $('[data-blatt="bewegen"]').click();
+  if (e) for (const id of ['bewegen','durchsicht']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   if (gewaehlt) setze(gewaehlt.e, gewaehlt.nr, 1, false);
   gewaehlt = e ? { e, nr } : null;
   $('#karte').hidden = !e;
@@ -217,9 +237,9 @@ function heran(e, nr) {
 const ziel = new THREE.WebGLRenderTarget(1, 1);
 function treffer(x, y) {
   const sichtbar = alleTeile().filter(e => e.mesh.visible);
-  const nurHaut = sichtbar.every(e => e.id === 'haut');
+  const fest = e => e.id !== 'haut' && deckVon(e.id) >= 40, hatFeste = sichtbar.some(fest);
   const vorher = sichtbar.map(e => [e.mesh.material.transparent, e.mesh.material.depthWrite, e.mesh.visible]);
-  sichtbar.forEach(e => { const m = e.mesh.material; if (e.id === 'haut' && !nurHaut) e.mesh.visible = false; m.transparent = false; m.depthWrite = true; });
+  sichtbar.forEach(e => { const m = e.mesh.material; if (hatFeste && !fest(e)) e.mesh.visible = false; m.transparent = false; m.depthWrite = true; });
   auswahlModus.value = 1;
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
   kamera.setViewOffset(w, h, x, y, 1, 1);
@@ -296,7 +316,7 @@ function stelle(links = wer === 'rechts' ? NULL : haltung, rechts = wer === 'lin
   neu();
 }
 function stoppe() {
-  bewegung = null; knochen[0].position.y = G.gelenke[0][1]; knochen[10].rotation.z = 0;
+  bewegung = null; knochen[0].position.y = G.gelenke[0][1]; knochen[10].rotation.z = 0; knochen[8].rotation.set(0, 0, 0);
   document.querySelectorAll('[data-lauf]').forEach(x => x.setAttribute('aria-pressed', false));
 }
 function ruhe() {
@@ -354,8 +374,7 @@ document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-blatt]').forEach(x => x.setAttribute('aria-expanded', false));
   blatt.hidden = !auf; if (auf) waehle(null);
   document.querySelectorAll(`[data-blatt="${b.dataset.blatt}"]`).forEach(x => x.setAttribute('aria-expanded', auf));
-  const vorher = renderer.domElement.clientHeight; groesse();
-  if (renderer.domElement.clientHeight !== vorher) blick(kamera.position.clone().sub(steuerung.target).toArray());
+  einpassen();
 });
 const ADRESSE = 'https://holgerbuick.github.io/humanmed/';
 $('#teilen').onclick = async () => {
@@ -384,4 +403,4 @@ else if ('serviceWorker' in navigator) {
 blick();
 await zeige('skelett', true);
 $('#laden').hidden = true;
-window.humanmed = { zeige, blick, ebenen, treffer, waehle, heran, stelle, haltung };
+window.humanmed = { deck, zeige, blick, ebenen, treffer, waehle, heran, stelle, haltung };
