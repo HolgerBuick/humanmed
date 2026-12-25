@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DE } from './deutsch.js';
 import { ORTE, boxVon, gehoert, ortFuer } from './orte.js';
+import { LENDE, HALS, schultern } from './gelenke.js';
 
 const $ = s => document.querySelector(s);
 const EBENEN = [
@@ -10,9 +11,10 @@ const EBENEN = [
 const EINGEBETTET = window.HUMANMED_DATEN;
 
 // ---------- Laden ----------
+const FRISCH = { cache:'no-cache' }; // beim Server nachfragen, damit App und Modelle immer zusammenpassen
 async function bytes(name) {
   if (EINGEBETTET) return new Blob([Uint8Array.from(atob(EINGEBETTET[name]), c => c.charCodeAt(0))]);
-  const r = await fetch('modelle/' + name);
+  const r = await fetch('modelle/' + name, FRISCH);
   if (!r.ok) throw Error(name + ': ' + r.status);
   return r.blob();
 }
@@ -118,7 +120,7 @@ async function lade(id) {
     const kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(puffer, 4, n)));
     let o = 4 + n;
     const nimm = (Typ, l) => { const a = new Typ(puffer.slice(o, o + l * Typ.BYTES_PER_ELEMENT)); o += l * Typ.BYTES_PER_ELEMENT; return a; };
-    const q = nimm(Int16Array, kopf.nv*3), skin = nimm(Uint8Array, kopf.nv*3), col = nimm(Uint8Array, kopf.nv), diff = nimm(Int32Array, kopf.ni);
+    const q = nimm(Int16Array, kopf.nv*3), skin = nimm(Uint8Array, kopf.nv*5), col = nimm(Uint8Array, kopf.nv), diff = nimm(Int32Array, kopf.ni);
     const pos = new Float32Array(kopf.nv*3), farbe = new Float32Array(kopf.nv*3), si = new Uint8Array(kopf.nv*4), sw = new Uint8Array(kopf.nv*4);
     const teil = new Uint16Array(kopf.nv), regung = new Uint8Array(kopf.nv), index = new Uint32Array(kopf.ni);
     for (let i = 0; i < pos.length; i++) pos[i] = q[i] / 150;
@@ -130,11 +132,12 @@ async function lade(id) {
       for (let k = 0; k < t.v; k++, v++) {
         teil[v] = nr; box.expandByPoint(p.fromArray(pos, 3*v));
         (eigen || farben[col[v]]).toArray(farbe, 3*v);
-        si[4*v] = skin[3*v]; si[4*v+1] = skin[3*v+1]; sw[4*v] = skin[3*v+2]; sw[4*v+1] = 255 - skin[3*v+2];
+        for (let j = 0; j < 3; j++) si[4*v+j] = skin[5*v+j];
+        sw[4*v] = skin[5*v+3]; sw[4*v+1] = skin[5*v+4]; sw[4*v+2] = 255 - sw[4*v] - sw[4*v+1];
         if (id === 'kreislauf' && p.distanceTo(mitte) < 7.5) regung[v] = 1;
         if (id === 'organe' && col[v] === 11) regung[v] = 2;
       }
-      return { ...t, nr, box, gelenk:skin[3*(v - t.v)] };
+      return { ...t, nr, box, knochen:skin[5*(v - t.v)], gelenk:G.gruppe[skin[5*(v - t.v)]] };
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -248,7 +251,7 @@ $('#kNur').onclick = () => { const { e, nr } = gewaehlt; nur = kennung(e, nr); f
 $('#kHeran').onclick = () => heran(gewaehlt.e, gewaehlt.nr);
 $('#alles').onclick = () => { weg.clear(); nur = null; filtereAlle(); };
 function heran(e, nr) {
-  const t = e.teile[nr], k = t.gelenk;
+  const t = e.teile[nr], k = t.knochen;
   const m = new THREE.Matrix4().multiplyMatrices(knochen[k].matrixWorld, skelett.boneInverses[k]);
   const c = t.box.getCenter(new THREE.Vector3());
   c.addScaledVector(c.clone().sub(schnitt.mitte.value), schnitt.aus.value).applyMatrix4(m);
@@ -397,10 +400,12 @@ function stelle() {
     knochen[bein+2].rotation.set(rad(-w.fuss), 0, 0);
   }
   const w = haltung.links;
-  knochen[0].rotation.set(0, 0, 0); knochen[0].position.set(...G.gelenke[0]);
-  knochen[1].rotation.set(rad(w.rumpfBeuge)/2, rad(w.rumpfDreh)/2, 0);
-  knochen[2].rotation.copy(knochen[1].rotation);
-  knochen[3].rotation.set(rad(w.kopfNeige), rad(w.kopfDreh), 0, 'YXZ');
+  for (const k of [0, 16, 17]) knochen[k].rotation.set(0, 0, 0); // Becken und Zehen
+  knochen[0].position.set(...G.gelenke[0]);
+  // Die Biegung verteilt sich auf die Wirbel; den Kopf dreht zur Hälfte der oberste Halswirbel
+  for (const k of [...LENDE, 2]) knochen[k].rotation.set(rad(w.rumpfBeuge) / 6, rad(w.rumpfDreh) / 6, 0);
+  for (const k of [...HALS, 3]) knochen[k].rotation.set(rad(w.kopfNeige) * (k === 3 ? .3 : .1), rad(w.kopfDreh) * (k === 28 ? .5 : k === 3 ? .08 : .07), 0, 'YXZ');
+  schultern(THREE, knochen.map(k => k.quaternion), linksPlus);
   neu();
 }
 $('#gelenke').innerHTML = REGLER.map(([id, name]) => `<button type="button" data-gelenk="${id}" aria-pressed="false">${name}</button>`).join('');
@@ -420,11 +425,12 @@ $('#regler').oninput = ev => {
 
 // Aufgezeichnete Bewegungen (build/bewegungen.mjs): je Bild 16 Drehungen und die Lage der Hüfte
 let sammlung;
+const BREIT = G.eltern.length * 3 + 3; // Werte je Bild
 const holeBewegungen = () => sammlung ??= entpacke('bewegungen.bin').then(puffer => {
   const n = new DataView(puffer).getUint32(0, true), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(puffer, 4, n)));
   let o = 4 + n;
   for (const l of kopf.liste) {
-    l.werte = new Int16Array(puffer, o, l.bilder * 51); o += l.bilder * 102; l.dauer = l.bilder / kopf.rate;
+    l.werte = new Int16Array(puffer, o, l.bilder * BREIT); o += l.bilder * BREIT * 2; l.dauer = l.bilder / kopf.rate;
     const [a, b] = [l.min, l.max], breit = Math.hypot(b[0] - a[0], b[2] - a[2]);
     l.rahmen = { hoch:b[1] - a[1] + 6, breit:Math.max(80, breit * .85), tief:breit * .3, mitte:a.map((x, i) => (x + b[i]) / 2) };
   }
@@ -435,12 +441,12 @@ let stand = 0, spielt = true, tempo = 0, alteZeit = 0, blende = 1, vorher = null
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new THREE.Vector3();
 const liesQ = (q, w, o) => { const x = w[o] / 32767, y = w[o+1] / 32767, z = w[o+2] / 32767; return q.set(x, y, z, Math.sqrt(Math.max(0, 1 - x*x - y*y - z*z))); };
 function stelleBild() {
-  const w = lauf.werte, f = stand * lauf.bilder, i = Math.floor(f) % lauf.bilder, a = i * 51, b = (i + 1) % lauf.bilder * 51, t = f - Math.floor(f);
+  const w = lauf.werte, f = stand * lauf.bilder, i = Math.floor(f) % lauf.bilder, a = i * BREIT, b = (i + 1) % lauf.bilder * BREIT, t = f - Math.floor(f);
   knochen.forEach((k, n) => {
     liesQ(qa, w, a + n*3).slerp(liesQ(qb, w, b + n*3), t);
     if (blende < 1) k.quaternion.slerpQuaternions(vorher.q[n], qa, blende); else k.quaternion.copy(qa);
   });
-  pa.set(...[48, 49, 50].map(n => (w[a+n] * (1 - t) + w[b+n] * t) / 100));
+  pa.set(...[3, 2, 1].map(x => BREIT - x).map(n => (w[a+n] * (1 - t) + w[b+n] * t) / 100));
   if (blende < 1) knochen[0].position.lerpVectors(vorher.p, pa, blende); else knochen[0].position.copy(pa);
   neu();
 }
@@ -529,8 +535,8 @@ else if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {
-    for (const [id] of EBENEN) await fetch(`modelle/${id}.bin`).catch(() => {});
-    for (const f of ['namen.json', 'bewegungen.bin']) await fetch('modelle/' + f).catch(() => {});
+    for (const [id] of EBENEN) await fetch(`modelle/${id}.bin`, FRISCH).catch(() => {});
+    for (const f of ['namen.json', 'bewegungen.bin']) await fetch('modelle/' + f, FRISCH).catch(() => {});
   }, 4000));
 }
 

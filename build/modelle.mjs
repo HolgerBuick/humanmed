@@ -1,9 +1,11 @@
 // Wandelt die FBX-Dateien von Z-Anatomy (Ordner als Argument) in kompakte Dateien unter modelle/ um.
 import fs from 'fs';
+import { fork } from 'child_process';
 import zlib from 'zlib';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { ELTERN, GRUPPE, KETTE, LENDE, HALS } from '../src/gelenke.js';
 globalThis.self = globalThis.window = globalThis;
 const warn = console.warn; console.warn = () => {};
 await MeshoptSimplifier.ready;
@@ -87,10 +89,16 @@ function vereinfache(teile, budget) {
 }
 
 // ---------- Gelenke ----------
-// 0 Becken, 1 Lende, 2 Brust, 3 Kopf, 4-6 Arm links, 7-9 Arm rechts, 10-12 Bein links, 13-15 Bein rechts
-const ELTERN = [-1,0,1,2, 2,4,5, 2,7,8, 0,10,11, 0,13,14];
 const alle = {};
-for (const sys of SYSTEME) { alle[sys.id] = lies(sys); vereinfache(alle[sys.id], sys.budget); }
+// Ohne zweites Argument: jede Ebene in einem eigenen Prozess, alle gleichzeitig
+if (!process.argv[3]) {
+  const namen = {};
+  await Promise.all(SYSTEME.map(s => new Promise((ja, nein) => fork(process.argv[1], [QUELLE, s.id]).on('message', m => { namen[s.id] = m; }).on('exit', c => c ? nein(Error(s.id)) : ja()))));
+  fs.writeFileSync('modelle/namen.json', JSON.stringify(Object.fromEntries(SYSTEME.map(s => [s.id, namen[s.id]]))));
+  process.exit();
+}
+const NUR = SYSTEME.find(s => s.id === process.argv[3]);
+for (const sys of new Set([SYSTEME[0], NUR])) { alle[sys.id] = lies(sys); vereinfache(alle[sys.id], sys.budget); }
 
 const mitte = t => { const m = [0,0,0]; for (let i = 0; i < t.P.length; i++) m[i%3] += t.P[i]; return m.map(x => x / (t.P.length/3)); };
 const xLinks = Math.sign(mitte(alle.skelett.find(t => t.name === 'Femurl'))[0]);
@@ -100,15 +108,19 @@ function segment(t) {
   if (/^(Radius|Ulna)[lr]?$/.test(n)) return 5 + s;
   if (/^(Femur)/.test(n)) return 10 + s;
   if (/^(Tibia|Fibula|Patella)/.test(n)) return 11 + s;
+  if (/phalanx/i.test(n) && y < 12) return 16 + s / 3;
   if (y < 12) return 12 + s;
   if (Math.abs(x) > 20 && y < 100) return 6 + s;
-  if (/vertebra_L/i.test(n) || /(^|_)L[1-5]($|[_)\-])/.test(n)) return 1;
+  if (/^Scapula/.test(n)) return 31 + s / 3;
+  if (/^Clavicle/.test(n)) return 29 + s / 3;
+  const w = n.match(/^(?:Vertebra|Atlas|Axis)[\W_]*([LC])(\d)/i); if (w) return w[1] === 'L' ? LENDE[5 - w[2]] : HALS[7 - w[2]];
+  if (/hyoid_?(bone)?$/i.test(n)) return HALS[4];
+  if (/thyroid|cricoid|arytenoid|corniculate|cuneiform_?cart|epiglott/i.test(n) && y < 152) return HALS[2]; // Kehlkopf bleibt ein Stück
   if (/Sacrum|Coccyx|Hip_bone|Ilium|Ischium|Pubis/i.test(n)) return 0;
-  if (/_T\d|rib|sternum|manubrium|xiphoid|clavicle|scapula|costal/i.test(n)) return 2;
-  if (/Atlas|Axis|_C\d|hyoid/i.test(n) || y > 148) return 3;
-  return y > 115 ? 2 : y > 100 ? 1 : 0;
+  if (/_T\d|rib|sternum|manubrium|xiphoid|costal/i.test(n)) return 2;
+  return y > 148 ? 3 : y > 115 ? 2 : y > 105 ? 1 : 0;
 }
-const punkte = Array.from({length:16}, () => []);
+const punkte = ELTERN.map(() => []);
 for (const t of alle.skelett) { t.seg = segment(t); for (let i = 0; i < t.P.length; i += 3) punkte[t.seg].push([t.P[i], t.P[i+1], t.P[i+2]]); }
 punkte.forEach((p, i) => { if (!p.length) throw Error('Segment leer: ' + i); });
 
@@ -136,44 +148,81 @@ function ende(seg, oben, hoehe = 2.5) {
   const q = p.filter(v => oben ? v[1] >= grenze : v[1] <= grenze);
   return [0,1,2].map(i => +(q.reduce((s,v) => s + v[i], 0) / q.length).toFixed(2));
 }
-const gelenke = [[0,95,0],[0,104,-3],[0,118,-4],[0,147,-2]];
+const mittel = q => [0,1,2].map(i => +(q.reduce((s,v) => s + v[i], 0) / q.length).toFixed(2));
+// Mitte des Wirbelkörpers: der vordere Teil des Wirbels
+const koerper = p => { const z = p.reduce((m,v) => Math.max(m, v[2]), -1e9), m = mittel(p.filter(v => v[2] > z - 1 && Math.abs(v[0]) < 2.5)); return [0, m[1], +(z - 1.6).toFixed(2)]; };
+const wirbel = n => koerper(alle.skelett.filter(t => new RegExp('^Vertebra\\W*' + n + '$').test(t.name.replace(/_/g, ' ').trim())).flatMap(t => Array.from({ length:t.P.length / 3 }, (_, i) => [...t.P.slice(3*i, 3*i+3)])));
+const halb = (a, b) => a.map((x, i) => +((x + b[i]) / 2).toFixed(2));
+const KREUZ = [0, 96.5, -1.5], lende = LENDE.map(s => koerper(punkte[s])), hals = HALS.map(s => koerper(punkte[s].filter(v => v[2] < .35))) /* ohne Kehlkopf und Zungenbein */, T12 = wirbel('T12'), T1 = wirbel('T1');
+const gelenke = []; gelenke[3] = [0, 155, -1.8]; gelenke[2] = halb(lende[4], T12);
+LENDE.forEach((s, i) => { gelenke[s] = halb(i ? lende[i-1] : KREUZ, lende[i]); });
+HALS.forEach((s, i) => { gelenke[s] = halb(i ? hals[i-1] : T1, hals[i]); });
 for (const s of [0,3]) gelenke[4+s] = ende(4+s,true,4), gelenke[5+s] = ende(4+s,false), gelenke[6+s] = ende(5+s,false);
 for (const s of [0,3]) gelenke[10+s] = ende(10+s,true,5), gelenke[11+s] = ende(10+s,false,3), gelenke[12+s] = ende(11+s,false);
 gelenke[0] = [0, gelenke[10][1], gelenke[10][2]];
-
-const NACHBARN = ELTERN.map((p,i) => [...(p >= 0 ? [p] : []), ...ELTERN.flatMap((q,j) => q === i ? [j] : [])]);
-function gewichte(x, y, z, erlaubt, frei = false) {
-  const d = new Array(16).fill(Infinity);
-  let a = -1;
-  for (const s of erlaubt) {
-    const arm = s >= 4 && s <= 9, bein = s >= 10;
-    if (!frei && arm && Math.abs(x) < 19 && y < 108) continue;
-    if (bein && (y > 108 || Math.abs(x) > 22)) continue;
-    d[s] = Math.sqrt(naechster(baeume[s], x, y, z, Infinity)) + 0.3;
-    if (a < 0 || d[s] < d[a]) a = s;
-  }
-  let b = a;
-  for (const s of NACHBARN[a]) if (d[s] < Infinity && (b === a || d[s] < d[b])) b = s;
-  const wa = a === b ? 1 : d[b]**4 / (d[a]**4 + d[b]**4);
-  return [a, b, Math.round(wa * 255)];
+for (const s of [0,1]) {
+  const sb = punkte[29+s].slice().sort((a,b) => Math.abs(a[0]) - Math.abs(b[0])), zehen = punkte[16+s], hinten = zehen.map(v => v[2] - Math.abs(v[0]) * -.45).sort((a,b) => a - b)[Math.floor(zehen.length * .02)];
+  gelenke[29+s] = mittel(sb.slice(0, Math.ceil(sb.length * .06))); gelenke[31+s] = mittel(sb.slice(-Math.ceil(sb.length * .06)));
+  const g = mittel(zehen.filter(v => v[2] + Math.abs(v[0]) * .45 < hinten + 1.2)); gelenke[16+s] = g;
 }
-const ALLE = [...Array(16).keys()], RUMPF = [0,1,2,3];
+if (NUR.id === 'skelett') console.log(gelenke.map((g, i) => i + ': ' + g.join(' ')).join('\n'));
+
+const nah = (s, x, y, z) => Math.sqrt(naechster(baeume[s], x, y, z, Infinity));
+const klemme = v => Math.max(0, Math.min(1, v));
+const HOEHEN = [KREUZ[1] - 1, ...lende.map(m => m[1]), T12[1]], HOEHEN2 = [T1[1], ...hals.map(m => m[1]), 156];
+const stufe = (h, y) => { if (y <= h[0]) return 0; for (let i = 1; i < h.length; i++) if (y < h[i]) return i - 1 + (y - h[i-1]) / (h[i] - h[i-1]); return h.length - 1; };
+// Wo auf der Wirbelsäule hängt der Punkt? Nahe an Rippen, Becken oder Schädel folgt er diesen, sonst verteilt sich die Biegung gleichmäßig.
+function rumpf(x, y, z) {
+  const oben = y > 125, d0 = nah(oben ? 2 : 0, x, y, z), d1 = nah(oben ? 3 : 2, x, y, z), dw = Math.min(...(oben ? HALS : LENDE).map(s => nah(s, x, y, z)));
+  const m = Math.min(d0, d1) + .01, k = m**3 / (m**3 + dw**3), n = oben ? 8 : 6;
+  let u = (1 - k) * n * d0**3 / (d0**3 + d1**3 + 1e-9) + k * stufe(oben ? HOEHEN2 : HOEHEN, y);
+  if (oben) u += (n - u) * klemme((y - 154.5) / 3) * (1 - k * klemme((157 - y) / 2));
+  u = Math.max(0, Math.min(14, u + (oben ? 6 : 0)));
+  const i = Math.min(13, Math.floor(u));
+  return { d:Math.min(m, dw) + .3, w:[[KETTE[i], i + 1 - u], [KETTE[i+1], u - i]] };
+}
+// Liste [Gelenk, Gewicht] -> die drei stärksten: [a, b, c, Gewicht a, Gewicht b] (c bekommt den Rest)
+function packe(liste) {
+  const l = liste.filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3), s = l.reduce((x, e) => x + e[1], 0);
+  while (l.length < 3) l.push([l[0][0], 0]);
+  const wa = Math.round(l[0][1] / s * 255), wb = Math.min(255 - wa, Math.round(l[1][1] / s * 255));
+  return [l[0][0], l[1][0], l[2][0], wa, wb];
+}
+const mische = (r, w) => r.w.map(([g, x]) => [g, x * w]);
+function amBein(x, y, z) {
+  const r = rumpf(x, y, z); if (y > 108 || Math.abs(x) > 22) return packe(r.w);
+  const d = {}; let a = -1;
+  for (const s of [10,11,12,13,14,15,16,17]) { d[s] = nah(s, x, y, z) + .3; if (a < 0 || d[s] < d[a]) a = s; }
+  if (r.d < d[a]) { const b = d[10] < d[13] ? 10 : 13; return packe([...mische(r, r.d**-4), [b, d[b]**-4]]); }
+  let b = null;
+  for (const s of Object.keys(d).map(Number)) if ((ELTERN[s] === a || ELTERN[a] === s) && (b === null || d[s] < d[b])) b = s;
+  return a === 10 || a === 13 ? (r.d < d[b] ? packe([[a, d[a]**-4], ...mische(r, r.d**-4)]) : packe([[a, d[a]**-4], [b, d[b]**-4]])) : packe([[a, d[a]**-4], [b, d[b]**-4]]);
+}
+function amArm(x, y, z) {
+  const s = Math.sign(x) === xLinks ? 0 : 1, l = [31+s, 29+s, 4+3*s, 5+3*s, 6+3*s].map(g => [g, (nah(g, x, y, z) + .3)**-4]);
+  const k = klemme((Math.abs(gelenke[4+3*s][0]) - Math.abs(x)) / 4) * klemme((y - 118) / 5);
+  if (k > 0) { const r = rumpf(x, y, z); l.push(...mische(r, k * r.d**-4)); }
+  return packe(l);
+}
+const REST = ELTERN.map((_, s) => s).filter(s => s < 4 || s > 9);
+const naherArm = (x, y, z) => { // liegt der Punkt näher am Arm als am Rest?
+  if (Math.abs(x) < 10 || Math.abs(x) < 19 && y < 108) return false;
+  let arm = Infinity; for (const s of x * xLinks > 0 ? [4,5,6] : [7,8,9]) arm = naechster(baeume[s], x, y, z, arm);
+  return !REST.some(s => naechster(baeume[s], x, y, z, arm) < arm);
+};
 
 // Rumpfteile (z. B. der breite Rückenmuskel) liegen dicht am hängenden Arm, gehören aber nicht zu ihm:
 // Sie folgen nur dem Oberarm, und nur nahe an Knochen und Schultergelenk.
 const istArmteil = t => {
   let arm = 0; const n = t.P.length / 3;
-  for (let k = 0; k < n; k++) { const a = gewichte(t.P[3*k], t.P[3*k+1], t.P[3*k+2], ALLE)[0]; if (a >= 4 && a <= 9) arm++; }
+  for (let k = 0; k < n; k++) if (naherArm(t.P[3*k], t.P[3*k+1], t.P[3*k+2])) arm++;
   return arm / n > .7 || Math.abs(mitte(t)[0]) > 19 && mitte(t)[1] > 70;
 };
-function rumpfGewichte(x, y, z) {
-  const g = gewichte(x, y, z, RUMPF);
-  const ober = Math.sign(x) === xLinks ? 4 : 7, gelenk = gelenke[ober];
-  const da = Math.sqrt(naechster(baeume[ober], x, y, z, Infinity));
-  const dj = Math.hypot(x - gelenk[0], y - gelenk[1], z - gelenk[2]);
-  const klemme = v => Math.max(0, Math.min(1, v));
-  const w = klemme((8 - da) / 5) * klemme((17 - dj) / 7);
-  return w > 0 ? [ober, g[2] >= 128 ? g[0] : g[1], Math.round(w * 255)] : g;
+function amRumpf(x, y, z) {
+  const r = rumpf(x, y, z), s = Math.sign(x) === xLinks ? 0 : 1, ober = 4 + 3*s, g = gelenke[ober];
+  const l = [...mische(r, r.d**-4), ...[29+s, 31+s].map(k => [k, (nah(k, x, y, z) + .3)**-4])], sum = l.reduce((a, e) => a + e[1], 0);
+  const w = klemme((8 - nah(ober, x, y, z)) / 5) * klemme((17 - Math.hypot(x - g[0], y - g[1], z - g[2])) / 7);
+  return packe([...l.map(([k, v]) => [k, v / sum * (1 - w)]), [ober, w]]);
 }
 
 // ---------- Namen ----------
@@ -192,12 +241,12 @@ function benenne(roh) {
 }
 
 fs.mkdirSync('modelle', { recursive:true });
-const register = {};
-for (const sys of SYSTEME) {
+{
+  const sys = NUR;
   const teile = alle[sys.id];
   const nv = teile.reduce((s,t) => s + t.P.length/3, 0), ni = teile.reduce((s,t) => s + t.I.length, 0);
-  // Aufbau: Positionen int16[3n] | Gelenk a, b, Gewicht uint8[3n] | Farbe uint8[n] | Indizes als Differenzen int32
-  const pos = new Int16Array(nv*3), skin = new Uint8Array(nv*3), col = new Uint8Array(nv), idx = new Int32Array(ni);
+  // Aufbau: Positionen int16[3n] | Gelenke uint8[5n] (a, b, c, Gewicht a, Gewicht b) | Farbe uint8[n] | Indizes als Differenzen int32
+  const pos = new Int16Array(nv*3), skin = new Uint8Array(nv*5), col = new Uint8Array(nv), idx = new Int32Array(ni);
   const info = []; let v = 0, i = 0, vorher = 0;
   for (const t of teile) {
     const n = t.P.length/3, armteil = sys.id !== 'skelett' && istArmteil(t);
@@ -205,16 +254,16 @@ for (const sys of SYSTEME) {
     for (let k = 0; k < n; k++) {
       const x = t.P[3*k], y = t.P[3*k+1], z = t.P[3*k+2];
       pos.set([Math.round(x*150), Math.round(y*150), Math.round(z*150)], 3*(v+k));
-      const g = t.seg !== undefined && sys.id === 'skelett' ? [t.seg, t.seg, 255]
-        : nurRumpf ? gewichte(x, y, z, RUMPF) : armteil ? gewichte(x, y, z, Math.sign(x) === xLinks ? [2,4,5,6] : [2,7,8,9], true) : y > 100 && y < 150 ? rumpfGewichte(x, y, z) : gewichte(x, y, z, [0,1,2,3,10,11,12,13,14,15]);
-      skin.set(g, 3*(v+k));
+      const g = sys.id === 'skelett' ? [t.seg, t.seg, t.seg, 255, 0] : nurRumpf ? packe(rumpf(x, y, z).w)
+        : armteil ? amArm(x, y, z) : y > 100 && y < 152 ? amRumpf(x, y, z) : amBein(x, y, z);
+      skin.set(g, 5*(v+k));
       col[v+k] = t.C[k];
     }
     for (const j of t.I) { idx[i++] = j + v - vorher; vorher = j + v; }
     info.push({ ...benenne(t.name), v:n, i:t.I.length });
     v += n;
   }
-  register[sys.id] = info.map(t => [t.en, t.la, t.s]);
+  process.send?.(info.map(t => [t.en, t.la, t.s]));
   const kopf = Buffer.from(JSON.stringify({ nv, ni, teile:info }));
   const laenge = Buffer.alloc(4); laenge.writeUInt32LE(kopf.length);
   const roh = Buffer.concat([laenge, kopf, Buffer.from(pos.buffer), Buffer.from(skin.buffer), Buffer.from(col.buffer), Buffer.from(idx.buffer)]);
@@ -222,5 +271,5 @@ for (const sys of SYSTEME) {
   fs.writeFileSync(`modelle/${sys.id}.bin`, gz);
   console.log(sys.id, teile.length, 'Teile', ni/3, 'Dreiecke', (gz.length/1e6).toFixed(2), 'MB, Latein:', info.filter(t => t.la).length);
 }
-fs.writeFileSync('modelle/gelenke.json', JSON.stringify({ gelenke, eltern:ELTERN, farben:FARBEN, xLinks }));
-fs.writeFileSync('modelle/namen.json', JSON.stringify(register));
+if (NUR.id === 'skelett') fs.writeFileSync('modelle/gelenke.json', JSON.stringify({ gelenke, eltern:ELTERN, gruppe:GRUPPE, farben:FARBEN, xLinks }));
+

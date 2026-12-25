@@ -43,13 +43,15 @@ const frei = async () => assert.ok(await s.evaluate(() => document.querySelector
   || document.querySelector('#bewegen').getBoundingClientRect().height < 780 / 6), 'Bewegungsleiste verdeckt den Körper');
 await frei();
 const lage = () => s.evaluate(() => JSON.stringify(humanmed.knochen.map(k => k.quaternion.toArray().concat(k.position.toArray()))));
-const ruhe = await lage();
+const ruhe = await lage(), bewegt = new Set(); assert.equal(JSON.parse(ruhe).length, 33);
 for (const id of await s.locator('[data-lauf]').evaluateAll(l => l.map(b => b.dataset.lauf))) {
   if (await s.locator('#andere').isVisible()) await s.click('#andere');
   await s.click(`[data-lauf="${id}"]`); await s.waitForTimeout(250);
   const a = await lage(); await s.waitForTimeout(250); assert.notEqual(await lage(), a, id + ' bewegt sich nicht');
   assert.ok(!/null|NaN/.test(a), id);
+  JSON.parse(a).forEach((k, i) => { if (Math.abs(k[3]) < .9998) bewegt.add(i); }); // mehr als gut zwei Grad
 }
+for (let i = 0; i < 33; i++) assert.ok(bewegt.has(i), 'Gelenk ' + i + ' bewegt sich nie');
 await frei(); await s.click('#halt'); await s.waitForTimeout(700);
 const steht = await lage(); await s.waitForTimeout(300); assert.equal(await lage(), steht, 'Anhalten');
 await s.locator('#stand').fill('300'); assert.notEqual(await lage(), steht, 'Bild für Bild');

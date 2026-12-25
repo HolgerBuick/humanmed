@@ -1,11 +1,12 @@
-// Rechnet aufgezeichnete Bewegungen (BVH, CMU Motion Capture Database) auf unsere 16 Gelenke um.
+// Rechnet aufgezeichnete Bewegungen (BVH, CMU Motion Capture Database) auf unsere Gelenke (src/gelenke.js) um.
 //   node build/bewegungen.mjs <Ordner mit den BVH-Dateien>   ->  modelle/bewegungen.bin
-// Aufbau der Datei: Länge des Kopfs (uint32), Kopf (JSON), dann je Bild 16 Drehungen (3 × int16) und Hüfte (3 × int16, 1/100 cm).
+// Aufbau der Datei: Länge des Kopfs (uint32), Kopf (JSON), dann je Bild und Gelenk eine Drehung (3 × int16) und Hüfte (3 × int16, 1/100 cm).
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { pathToFileURL } from 'url';
 import * as THREE from 'three';
+import { LENDE, HALS, schultern } from '../src/gelenke.js';
 import { BVHLoader } from 'three/examples/jsm/loaders/BVHLoader.js';
 
 const G = JSON.parse(fs.readFileSync('modelle/gelenke.json', 'utf8'));
@@ -13,23 +14,45 @@ export const RATE = 25;
 const V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion();
 const ort = G.gelenke.map(g => V(...g));
 // unser Gelenk -> Gelenk der Aufzeichnung; bei Armen und Beinen dazu, wohin der Knochen zeigt
-const VON = ['Hips','Spine','Spine1','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand',
+// Lende und Hals werden aus den Messpunkten der Wirbelsäule verteilt, der Schultergürtel folgt einer Regel (dafür gibt es keine Messwerte).
+const VON = ['Hips',,'Spine1','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand',
   'LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];
+const RUECKEN = ['Hips','LowerBack','Spine','Spine1'], NACKEN = ['Spine1','Neck','Neck1','Head'];
 const NACH = { 4:[5,'LeftForeArm'], 5:[6,'LeftHand'], 7:[8,'RightForeArm'], 8:[9,'RightHand'], 10:[11,'LeftLeg'], 11:[12,'LeftFoot'], 13:[14,'RightLeg'], 14:[15,'RightFoot'] };
 
 const zwischen = (a, b, t) => ({ q:a.q.map((q, i) => q.clone().slerp(b.q[i], t)), p:a.p.clone().lerp(b.p, t) });
 export function weltlage(bild) { // Vorwärtsrechnung: Lage aller Gelenke im Raum
   const w = [], p = [];
-  G.eltern.forEach((e, i) => {
+  const rechne = i => {
+    if (w[i]) return; const e = G.eltern[i];
     if (e < 0) { w[i] = bild.q[i].clone(); p[i] = bild.p.clone(); return; }
-    w[i] = w[e].clone().multiply(bild.q[i]); p[i] = ort[i].clone().sub(ort[e]).applyQuaternion(w[e]).add(p[e]);
-  });
+    rechne(e); w[i] = w[e].clone().multiply(bild.q[i]); p[i] = ort[i].clone().sub(ort[e]).applyQuaternion(w[e]).add(p[e]);
+  };
+  G.eltern.forEach((_, i) => rechne(i));
   return { w, p };
 }
 // Punkte, die den Boden berühren können (Ferse, Ballen, Hände)
-const SOHLE = [[12,V(0,-6.5,-5)],[12,V(1,-6.5,13)],[15,V(0,-6.5,-5)],[15,V(-1,-6.5,13)],[6,V(3,-17,2)],[9,V(-3,-17,2)],[6,V(1,-6,0)],[9,V(-1,-6,0)]];
+const SOHLE = [[12,V(0,-6.5,-5)],[12,V(1,-6.5,12)],[15,V(0,-6.5,-5)],[15,V(-1,-6.5,12)],[6,V(3,-17,2)],[9,V(-3,-17,2)],[6,V(1,-6,0)],[9,V(-1,-6,0)]];
 export const tiefster = b => { const { w, p } = weltlage(b); return Math.min(...SOHLE.map(([i, v]) => v.clone().applyQuaternion(w[i]).add(p[i]).y)); };
 
+// Biegung zwischen Anfang und Ende auf die Wirbel verteilen: halb gleichmäßig, halb nach den Messpunkten dazwischen (die einzeln stark zittern)
+function verteile(w, wirbel, messung) {
+  wirbel.forEach((k, i) => {
+    const u = (i + 1) / (wirbel.length + 1), f = u * 3, a = Math.min(2, Math.floor(f));
+    w[k] = messung[0].clone().slerp(messung[3], u).slerp(messung[a].clone().slerp(messung[a+1], f - a), .5);
+  });
+}
+// Zehen: Die gemessenen Werte springen und wären oft unmöglich. Deshalb nach Regel: Hebt die Ferse ab, bleiben die Zehen flach am Boden.
+function zehen(b, boden) {
+  const winkel = b.map(x => { const { w, p } = weltlage(x); return [12, 15].map(f => {
+    const ballen = V(0, -6.5, 12).applyQuaternion(w[f]).add(p[f]).y - boden, vor = V(0, 0, 1).applyQuaternion(w[f]);
+    const kipp = Math.asin(Math.max(-1, Math.min(1, -vor.y))) * 180 / Math.PI, sohle = V(0, -1, 0).applyQuaternion(w[f]).y < 0 ? 1 : 0;
+    const stufe = (v, a, e) => { const t = Math.max(0, Math.min(1, (v - a) / (e - a))); return t * t * (3 - 2 * t); };
+    return Math.max(0, Math.min(60, kipp)) * stufe(ballen, 8, 2) * sohle * stufe(kipp, 88, 72);
+  }); });
+  const n = b.length;
+  b.forEach((x, i) => [16, 17].forEach((k, s) => { let m = 0; for (let d = -2; d <= 2; d++) m += winkel[(i + d + n) % n][s] / 5; x.q[k].setFromAxisAngle(V(1, 0, 0), -m * Math.PI / 180); }));
+}
 export function lies(datei, von = 0, bis = 1e9) {
   const { skeleton, clip } = new BVHLoader().parse(fs.readFileSync(datei, 'utf8'));
   const wurzel = skeleton.bones[0], k = n => skeleton.bones.find(b => b.name === n);
@@ -38,7 +61,7 @@ export function lies(datei, von = 0, bis = 1e9) {
   const welt = n => k(n).getWorldQuaternion(Q()), punkt = n => k(n).getWorldPosition(V());
   stelle(0); // Bild 0 ist immer die T-Haltung
   const mass = (ort[10].y - ort[12].y) / (punkt('LeftUpLeg').y - punkt('LeftFoot').y);
-  const ruhe = VON.map(n => welt(n).invert());
+  const alle = Object.fromEntries([...VON.filter(Boolean), ...RUECKEN, ...NACKEN].map(n => [n, welt(n).invert()])), ruhe = VON.map(n => alle[n]);
   const anlegen = VON.map((n, i) => { // unsere Grundstellung -> T-Haltung
     const q = Q(); if (!NACH[i]) return q;
     return q.setFromUnitVectors(ort[NACH[i][0]].clone().sub(ort[i]).normalize(), punkt(NACH[i][1]).sub(punkt(n)).normalize());
@@ -52,7 +75,12 @@ export function lies(datei, von = 0, bis = 1e9) {
   for (let t = Math.max(von, .02); t < ende; t += 1 / RATE) {
     stelle(t);
     const w = VON.map((n, i) => welt(n).multiply(ruhe[i]).multiply(anlegen[i]));
-    bilder.push({ q:w.map((q, i) => G.eltern[i] < 0 ? q : w[G.eltern[i]].clone().invert().multiply(q)), p:punkt('Hips').multiplyScalar(mass) });
+    verteile(w, LENDE, RUECKEN.map(n => welt(n).multiply(alle[n]))); verteile(w, HALS, NACKEN.map(n => welt(n).multiply(alle[n])));
+    for (const i of [29,30,31,32]) w[i] = w[2].clone();
+    w[16] = w[12].clone(); w[17] = w[15].clone();
+    const q = w.map((q, i) => G.eltern[i] < 0 ? q : w[G.eltern[i]].clone().invert().multiply(q));
+    schultern(THREE, q, G.xLinks);
+    bilder.push({ q, p:punkt('Hips').multiplyScalar(mass) });
   }
   return bilder;
 }
@@ -89,6 +117,7 @@ export function baue(m, ordner) {
     const e = b.at(-1), a = b[0], nr = Math.round((m.zurueck ?? .7) * RATE);
     for (let i = 1; i < nr; i++) { const t = i / nr; b.push(zwischen(e, a, t * t * (3 - 2 * t))); }
   }
+  zehen(b, boden);
   return b;
 }
 

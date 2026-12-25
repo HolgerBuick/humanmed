@@ -10,6 +10,8 @@
 
 - `src/app.js`, `src/seite.html`, `src/deutsch.js`: die App. `npm run seite` baut `index.html` und `humanmed.html` (nicht eingecheckt, Pages baut sie selbst).
 - `src/orte.js`: Einzelansichten (Kopf, Herz, Hand …); neue Ansichten nur dort eintragen. Nichts in der Bedienung darf seitlich gewischt werden müssen (der Test prüft das).
+- `src/gelenke.js`: Gelenkbaum (33 Gelenke) und Regel für den Schultergürtel, gemeinsam für App und `build/`. Nach Änderungen Modelle und Bewegungen neu erzeugen und in `sw.js` die Cache-Nummer erhöhen.
+- `build/bewegungen.mjs`: erzeugt `modelle/bewegungen.bin` aus den BVH-Dateien der CMU.
 - `build/modelle.mjs`: erzeugt `modelle/` aus den FBX-Dateien von Z-Anatomy, inklusive Gelenkzuordnung.
 - `npm test`: Rauchtest im Browser.
 - Lizenzangaben (LIZENZEN.md und im Menü der App) müssen erhalten bleiben.
