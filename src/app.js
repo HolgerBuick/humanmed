@@ -614,8 +614,14 @@ else if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {
-    for (const [id] of EBENEN) await fetch(`modelle/${id}.bin`, FRISCH).catch(() => {});
-    for (const f of ['namen.json', 'verweise.json', 'bewegungen.bin']) await fetch('modelle/' + f, FRISCH).catch(() => {});
+    const alle = [...EBENEN.map(([id]) => id + '.bin'), 'namen.json', 'verweise.json', 'bewegungen.bin'].map(f => 'modelle/' + f);
+    // die umgebende Seite erfährt, wie viel schon wirklich im Speicher liegt
+    for (const [i, f] of alle.entries()) {
+      await fetch(f, FRISCH).then(a => a.arrayBuffer()).catch(() => {});
+      let da; for (let n = 0; n < 20 && !(da = await caches.match(f)); n++) await new Promise(ja => setTimeout(ja, 100));
+      if (!da) return anSeite('offline', { fehler:true });
+      anSeite('offline', { fertig:i + 1, gesamt:alle.length });
+    }
   }, 4000));
 }
 

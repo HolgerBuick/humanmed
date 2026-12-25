@@ -163,7 +163,7 @@ await s.goto(url); await s.reload(); await bereit(); assert.equal(await s.locato
 };
 teile.Eingebettet = async ({ s }) => {
 // Klein in einer anderen Seite (Baukasten): das Teil ist zu sehen statt der Knöpfe; größer gezogen ist alles da
-await s.setContent(`<body style="margin:0"><script>post = []; onmessage = ev => post.push([ev.data.method, ev.data.params.id].join(' ').trim())</script><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
+await s.setContent(`<body style="margin:0"><script>post = []; weg = []; onmessage = ev => ev.data.method === 'offline' ? weg.push(ev.data.params) : post.push([ev.data.method, ev.data.params.id].join(' ').trim())</script><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
 const f = await (await s.waitForSelector('iframe')).contentFrame();
 await f.waitForFunction(() => window.humanmed?.gewaehlt);
 // Mitte des gewählten Teils, und was dort obenauf liegt
@@ -193,6 +193,7 @@ await f.waitForFunction(() => humanmed.gewaehlt?.length === 2 && /Oberschenkel/.
 // Jedes Teil führt höchstens zu einem Eintrag
 const schon = new Set(); for (const [key, [, wo, eigene = wo]] of Object.entries(JSON.parse(fs.readFileSync('modelle/verweise.json')))) for (const [id, l] of Object.entries(eigene)) for (const nr of l) { assert.ok(!schon.has(id + nr), key); schon.add(id + nr); }
 assert.ok(schon.size > 2400);
+await s.waitForFunction(() => { const w = weg.at(-1); return w && (w.fehler || w.fertig === w.gesamt); }); assert.deepEqual(await s.evaluate(() => weg.at(-1)), { fertig:11, gesamt:11 });
 await s.setViewportSize({ width:760, height:780 }); await s.evaluate(() => { document.querySelector('iframe').style.width = '760px'; }); await s.waitForTimeout(300);
 assert.equal((await mitte()).da, 'buehne', 'quer verdeckt');
 await s.evaluate(() => { document.querySelector('iframe').style.cssText = 'border:0;width:390px;height:640px'; });
