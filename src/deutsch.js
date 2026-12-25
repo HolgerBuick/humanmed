@@ -1,0 +1,19 @@
+// Deutsche Namen häufiger Strukturen, Schlüssel ist der englische Name in Kleinschreibung.
+const L = `femur=Oberschenkelknochen|tibia=Schienbein|fibula=Wadenbein|patella=Kniescheibe|humerus=Oberarmknochen|radius=Speiche|ulna=Elle
+clavicle=Schlüsselbein|scapula=Schulterblatt|sternum=Brustbein|body of sternum=Brustbeinkörper|manubrium of sternum=Handgriff des Brustbeins|mandible=Unterkiefer|maxilla=Oberkiefer
+frontal bone=Stirnbein|parietal bone=Scheitelbein|occipital bone=Hinterhauptbein|temporal bone=Schläfenbein|sphenoid bone=Keilbein|sphenoid=Keilbein|ethmoid bone=Siebbein
+zygomatic bone=Jochbein|nasal bone=Nasenbein|hyoid bone=Zungenbein|sacrum=Kreuzbein|coccyx=Steißbein|hip bone=Hüftbein|atlas (c1)=Atlas (1. Halswirbel)|atlas=Atlas (1. Halswirbel)|axis (c2)=Axis (2. Halswirbel)|axis=Axis (2. Halswirbel)
+calcaneus=Fersenbein|talus=Sprungbein|navicular bone=Kahnbein|cuboid bone=Würfelbein|scaphoid=Kahnbein|lunate bone=Mondbein|capitate bone=Kopfbein|hamate bone=Hakenbein|pisiform bone=Erbsenbein
+heart=Herz|left ventricle=Linke Herzkammer|right ventricle=Rechte Herzkammer|left atrium=Linker Vorhof|right atrium=Rechter Vorhof|aorta=Hauptschlagader|ascending aorta=Aufsteigende Aorta|arch of aorta=Aortenbogen|thoracic aorta=Brustaorta|abdominal aorta=Bauchaorta
+superior vena cava=Obere Hohlvene|inferior vena cava=Untere Hohlvene|pulmonary trunk=Lungenschlagader-Stamm|common carotid artery=Gemeinsame Halsschlagader|internal carotid artery=Innere Halsschlagader|internal jugular vein=Innere Drosselvene
+subclavian artery=Schlüsselbeinarterie|subclavian vein=Schlüsselbeinvene|axillary artery=Achselarterie|brachial artery=Oberarmarterie|radial artery=Speichenarterie|ulnar artery=Ellenarterie|femoral artery=Oberschenkelarterie|femoral vein=Oberschenkelvene
+popliteal artery=Kniekehlenarterie|hepatic portal vein=Pfortader|renal artery=Nierenarterie|renal vein=Nierenvene|great saphenous vein=Große Rosenvene|splenic artery=Milzarterie
+liver=Leber|stomach=Magen|gallbladder=Gallenblase|pancreas=Bauchspeicheldrüse|spleen=Milz|kidney=Niere|ureter=Harnleiter|urinary bladder=Harnblase|urethra=Harnröhre|oesophagus=Speiseröhre|esophagus=Speiseröhre
+trachea=Luftröhre|larynx=Kehlkopf|lung=Lunge|duodenum=Zwölffingerdarm|jejunum=Leerdarm|ileum=Krummdarm|caecum=Blinddarm|cecum=Blinddarm|appendix=Wurmfortsatz|vermiform appendix=Wurmfortsatz|ascending colon=Aufsteigender Dickdarm|transverse colon=Querdickdarm|descending colon=Absteigender Dickdarm|sigmoid colon=S-Darm|rectum=Mastdarm
+thyroid gland=Schilddrüse|parathyroid gland=Nebenschilddrüse|suprarenal gland=Nebenniere|thymus=Thymus (Bries)|tongue=Zunge|parotid gland=Ohrspeicheldrüse|submandibular gland=Unterkieferdrüse|testis=Hoden|prostate=Vorsteherdrüse
+spinal cord=Rückenmark|cerebellum=Kleinhirn|medulla oblongata=Verlängertes Mark|pons=Brücke|hippocampus=Hippocampus|corpus callosum=Balken|thalamus=Thalamus|hypophysis=Hirnanhangsdrüse|pituitary gland=Hirnanhangsdrüse
+sciatic nerve=Ischiasnerv|median nerve=Mittelarmnerv|ulnar nerve=Ellennerv|radial nerve=Speichennerv|femoral nerve=Oberschenkelnerv|tibial nerve=Schienbeinnerv|vagus nerve=Vagusnerv|phrenic nerve=Zwerchfellnerv|optic nerve=Sehnerv
+diaphragm=Zwerchfell|deltoid muscle=Deltamuskel|pectoralis major=Großer Brustmuskel|pectoralis major muscle=Großer Brustmuskel|latissimus dorsi muscle=Breiter Rückenmuskel|trapezius muscle=Kapuzenmuskel|gluteus maximus muscle=Großer Gesäßmuskel|gluteus medius muscle=Mittlerer Gesäßmuskel
+sartorius muscle=Schneidermuskel|gastrocnemius=Zwillingswadenmuskel|soleus muscle=Schollenmuskel|rectus abdominis muscle=Gerader Bauchmuskel|rectus femoris muscle=Gerader Oberschenkelmuskel|masseter=Kaumuskel|sternocleidomastoid muscle=Kopfwender|brachialis muscle=Armbeuger
+calcaneal tendon=Achillessehne|patellar ligament=Kniescheibenband|inguinal ligament=Leistenband`;
+export const DE = Object.fromEntries(L.split(/[|\n]/).map(s => s.split('=')));

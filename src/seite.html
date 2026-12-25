@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1320">
+<meta name="description" content="HumanMed: der menschliche Körper in 3D. Skelett, Muskeln, Kreislauf, Nerven und Organe ansehen, antippen und bewegen.">
+<title>HumanMed · Der Körper in 3D</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root { color-scheme:dark; --fl:rgb(22 30 48 / 94%); --rand:#2c3752; --text:#eef1f8; --leise:#9aa6c0; --akzent:#4fd1c5; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { margin:0; height:100%; overflow:hidden; }
+body { background:radial-gradient(120% 90% at 50% 35%, #202c48, #0a0e18 75%); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color:transparent; }
+#buehne { position:fixed; inset:0; width:100%; height:100%; touch-action:none; outline:none; }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; min-height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; background:var(--fl); }
+button[aria-pressed="true"] { border-color:var(--akzent); background:#17424a; }
+:focus-visible { outline:3px solid var(--akzent); outline-offset:2px; }
+header { position:fixed; top:0; left:0; right:0; display:flex; gap:8px; align-items:center; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; }
+h1 { margin:0; font-size:18px; letter-spacing:-.01em; } h1 span { color:var(--akzent); }
+.suchfeld { flex:1; min-width:0; max-width:420px; margin-left:auto; position:relative; }
+#suche { width:100%; height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; background:var(--fl); }
+#funde { position:absolute; z-index:6; top:46px; left:0; right:0; max-height:60dvh; overflow:auto; margin:0; padding:0; list-style:none; border-radius:18px; background:var(--fl); }
+#funde button { display:block; width:100%; padding:8px 14px; text-align:left; border:0; border-bottom:1px solid var(--rand); border-radius:0; background:none; }
+#funde small { display:block; color:var(--leise); } #funde .leer { padding:12px 14px; color:var(--leise); }
+.blicke { position:fixed; right:10px; top:calc(62px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:6px; }
+.blicke button { width:58px; padding:0; font-size:12px; }
+#alles { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); border-color:var(--akzent); }
+footer { position:fixed; left:0; right:0; bottom:0; display:flex; flex-direction:column; gap:8px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); pointer-events:none; }
+footer > * { pointer-events:auto; }
+#ebenen, .leiste { display:flex; gap:6px; overflow-x:auto; padding:0 10px; scrollbar-width:none; max-width:100%; align-self:center; }
+#ebenen button, .leiste button { flex:none; }
+#ebenen i { display:inline-block; width:10px; height:10px; margin-right:7px; border-radius:50%; background:var(--f); opacity:.35; }
+#ebenen [aria-pressed="true"] i { opacity:1; }
+.laedt { animation:blinken .7s infinite alternate; } @keyframes blinken { to { opacity:.4; } }
+.blatt, #karte { align-self:center; width:min(520px, 100% - 20px); max-height:46dvh; overflow:auto; padding:14px 16px; border:1px solid var(--rand); border-radius:22px; background:var(--fl); }
+.blatt h2, #karte h2 { margin:0; font-size:18px; line-height:1.25; }
+.reihe { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
+.rolle { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 0 8px; } .rolle button { flex:none; }
+#bewegen { max-height:34dvh; padding:10px 14px; }
+#regler { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:4px 18px; }
+label { display:block; font-size:13px; color:var(--leise); } input[type=range] { display:block; width:100%; height:28px; accent-color:var(--akzent); }
+#karte p { margin:2px 0 0; } #kLatein { font-style:italic; } #kEnglisch, #kSystem { color:var(--leise); font-size:13px; }
+a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; color:inherit; text-decoration:none; }
+.klein { font-size:12.5px; color:var(--leise); } .klein a { color:var(--akzent); }
+#laden, #meldung { position:fixed; left:50%; translate:-50% 0; top:45%; padding:10px 18px; border-radius:18px; background:var(--fl); text-align:center; max-width:92vw; }
+#meldung { top:auto; bottom:130px; z-index:9; } #meldung:empty { display:none; }
+@media (max-width:520px) { h1 { font-size:15px; } }
+</style>
+</head>
+<body>
+<canvas id="buehne" aria-label="3D-Modell des menschlichen Körpers. Ziehen dreht, zwei Finger vergrößern und verschieben, Antippen benennt."></canvas>
+<header>
+  <h1>Human<span>Med</span></h1>
+  <div class="suchfeld">
+    <input id="suche" type="search" placeholder="Struktur suchen, z. B. Femur" autocomplete="off" aria-label="Struktur suchen">
+    <ul id="funde"></ul>
+  </div>
+  <button type="button" data-blatt="menue" aria-expanded="false" aria-label="Menü">⋯</button>
+</header>
+<div class="blicke">
+  <button type="button" data-blick="0,0,1">Vorn</button>
+  <button type="button" data-blick="0,0,-1">Hinten</button>
+  <button type="button" data-blick="1,0,0">Seite</button>
+</div>
+<button type="button" id="alles" hidden>Alles wieder zeigen</button>
+<div id="laden">Körper wird geladen …</div>
+<div id="meldung" role="status"></div>
+<footer>
+  <section id="karte" hidden aria-live="polite">
+    <h2 id="kName"></h2><p id="kLatein" lang="la"></p><p id="kEnglisch" lang="en"></p><p id="kSystem"></p>
+    <div class="reihe"><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><button type="button" id="kZu">Schließen</button></div>
+  </section>
+  <section class="blatt" id="bewegen" hidden>
+        <div class="reihe rolle"><button type="button" data-lauf="gehen" aria-pressed="false">Gehen</button><button type="button" data-lauf="winken" aria-pressed="false">Winken</button><button type="button" data-lauf="beuge" aria-pressed="false">Kniebeuge</button><button type="button" id="leben" aria-pressed="false">Herzschlag und Atmung</button><button type="button" id="ruhe">Grundstellung</button></div>
+    <div class="reihe rolle" role="group" aria-label="Seite für Arme und Beine"><button type="button" data-wer="beide" aria-pressed="true">Beide Seiten</button><button type="button" data-wer="links" aria-pressed="false">Links</button><button type="button" data-wer="rechts" aria-pressed="false">Rechts</button></div>
+    <div id="regler"></div>
+    <p class="klein">Die Bewegungen sind vereinfacht und zeigen nicht exakt, wie sich Gewebe verformt.</p>
+  </section>
+  <section class="blatt" id="menue" hidden>
+    <h2>HumanMed</h2>
+    <div class="reihe"><button type="button" id="installieren">Als App installieren</button><a class="knopf" id="datei" href="humanmed.html" download="HumanMed.html">Als Datei herunterladen (14 MB)</a><button type="button" id="teilen">Teilen</button></div>
+    <label style="margin-top:12px">Muskeln, Organe und Haut durchsichtig<input id="durchsicht" type="range" min="15" max="100" value="100" style="direction:rtl"></label>
+    <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen.</p>
+    <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
+    <p class="klein">3D-Modelle, vereinfacht und bearbeitet: <a href="https://www.z-anatomy.com/">Z-Anatomy</a>, The open source atlas of anatomy, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; beruht auf BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>. Darin auch: Cranial Nerves and Foramina (University of Dundee, CAHID, CC BY 4.0), Anatomy of the Inner Ear (University of Dundee School of Medicine, CC BY-NC-SA 4.0), Kidney (lissiecowley, CC BY-NC 4.0), Brainder und White matter (University of Washington).</p>
+  </section>
+  <div class="leiste"><button type="button" data-blatt="bewegen" aria-expanded="false">🚶 Bewegen</button></div>
+  <nav id="ebenen" aria-label="Körpersysteme ein- und ausblenden"></nav>
+</footer>
+<!--SKRIPT-->
+</body>
+</html>

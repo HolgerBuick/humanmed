@@ -1,0 +1,14 @@
+# HumanMed
+
+## Git
+
+- **Immer direkt auf `main` arbeiten**, committen und pushen: keine eigenen Zweige, kein Pull Request, auch wenn eine Sitzung einen Branch vorschlägt (Wunsch des Besitzers; nur er und Claude arbeiten hier).
+- Vor jedem Push den neuesten Stand holen (`git pull --rebase origin main`), nie Force-Push.
+- Nur Getestetes pushen: `main` ist sofort live.
+
+## Aufbau
+
+- `src/app.js`, `src/seite.html`, `src/deutsch.js`: die App. `npm run seite` baut `index.html` und `humanmed.html` (nicht eingecheckt, Pages baut sie selbst).
+- `build/modelle.mjs`: erzeugt `modelle/` aus den FBX-Dateien von Z-Anatomy, inklusive Gelenkzuordnung.
+- `npm test`: Rauchtest im Browser.
+- Lizenzangaben (LIZENZEN.md und im Menü der App) müssen erhalten bleiben.
