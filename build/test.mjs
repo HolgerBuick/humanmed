@@ -190,6 +190,13 @@ await f.evaluate(() => { humanmed.steuerung.target.y -= 30; humanmed.steuerung.o
 assert.deepEqual(await tippe('Tibia'), ['gewaehlt skeletal-system/tibia']); assert.match(await f.locator('#kName').innerText(), /Schienbein/);
 await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#s=skeletal-system/femur');
 await f.waitForFunction(() => humanmed.gewaehlt?.length === 2 && /Oberschenkel/.test(document.querySelector('#kName').textContent)); await s.waitForTimeout(500); assert.deepEqual(await post(), []);
+// Ein leeres # zeigt wieder das ganze Skelett, die Knöpfe für die Ebenen sind da und nichts Verdecktes
+await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#');
+await f.waitForFunction(() => !humanmed.gewaehlt && [...document.querySelectorAll('#ebenen [aria-pressed=true]')].length === 1);
+assert.equal(await f.locator('#ebenen').isVisible(), true); assert.equal(await f.locator('.leiste').isVisible(), false); assert.deepEqual(await post(), []);
+await f.locator('#ebenen button').nth(1).click(); await f.waitForFunction(() => document.querySelectorAll('#ebenen [aria-pressed=true]').length === 2);
+await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#s=skeletal-system/femur');
+await f.waitForFunction(() => humanmed.gewaehlt?.length === 2); await s.waitForTimeout(500);
 // Jedes Teil führt höchstens zu einem Eintrag
 const schon = new Set(); for (const [key, [, wo, eigene = wo]] of Object.entries(JSON.parse(fs.readFileSync('modelle/verweise.json')))) for (const [id, l] of Object.entries(eigene)) for (const nr of l) { assert.ok(!schon.has(id + nr), key); schon.add(id + nr); }
 assert.ok(schon.size > 2400);

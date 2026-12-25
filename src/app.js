@@ -55,7 +55,7 @@ addEventListener('resize', groesse); groesse();
 
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
-  const H = renderer.domElement.clientHeight, oben = kleinDrin() ? 8 : 56, unten = H < innerHeight ? 4 : kleinDrin() ? 8 : H - $('.leiste').getBoundingClientRect().top + 6;
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() ? 8 : 56, unten = H < innerHeight ? 4 : kleinDrin() ? ($('#karte').hidden ? H - $('#ebenen').getBoundingClientRect().top + 6 : 8) : H - $('.leiste').getBoundingClientRect().top + 6;
   const r = lauf?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
@@ -526,9 +526,14 @@ renderer.setAnimationLoop(zeit => {
 // ---------- Link von außen ----------
 // #s=skeletal-system/femur zeigt das Teil zu einem Eintrag der Lern-App (modelle/verweise.json aus build/verweise.mjs)
 let verweise, sprung = 0;
-async function vonLink() {
+async function vonLink(ev) {
   const roh = location.hash.match(/^#s=(.+)$/)?.[1], n = ++sprung;
-  if (!roh) return;
+  if (!roh) { // ein leeres # zeigt wieder den Anfang: das ganze Skelett, nichts gewählt
+    if (!ev) return;
+    waehle(null); verlasse(); modus(null); schliesseBlaetter(); groesse(); weg.clear(); nur = null; filtereAlle();
+    await Promise.all(EBENEN.map(([id]) => zeige(id, id === 'skelett')));
+    return n === sprung ? blick() : undefined;
+  }
   let key = roh; try { key = decodeURIComponent(roh); } catch {}
   let liste; try { liste = await (verweise ??= json('verweise.json')); }
   catch (f) { console.error(f); verweise = null; return melde('Konnte nicht laden. Besteht eine Verbindung?', 5000); }
