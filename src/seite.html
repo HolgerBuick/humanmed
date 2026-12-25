@@ -41,8 +41,12 @@ footer > * { pointer-events:auto; }
 .blatt h2, #karte h2 { margin:0; font-size:18px; line-height:1.25; }
 .reihe { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
 .rolle { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 0 8px; } .rolle button { flex:none; }
-#bewegen, #durchsicht { max-height:34dvh; padding:10px 14px; }
-#regler, #deckregler { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:4px 18px; }
+#durchsicht { max-height:34dvh; padding:10px 14px; }
+#bewegen { display:flex; flex-direction:column; gap:6px; width:100%; max-width:720px; max-height:none; padding:0; border:0; border-radius:0; background:none; overflow:visible; }
+#bewegen .rolle { display:flex; gap:6px; margin:0; padding:0 10px; }
+#hand { display:flex; flex-direction:column; gap:6px; }
+.zeile { display:flex; align-items:center; gap:10px; padding:0 10px; } .zeile input { flex:1; min-width:0; } .rund { width:46px; padding:0; flex:none; }
+#deckregler { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:4px 18px; }
 label { display:block; font-size:13px; color:var(--leise); } input[type=range] { display:block; width:100%; height:28px; accent-color:var(--akzent); }
 #karte p { margin:2px 0 0; } #kLatein { font-style:italic; } #kEnglisch, #kSystem { color:var(--leise); font-size:13px; }
 a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; color:inherit; text-decoration:none; }
@@ -75,11 +79,13 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
     <h2 id="kName"></h2><p id="kLatein" lang="la"></p><p id="kEnglisch" lang="en"></p><p id="kSystem"></p>
     <div class="reihe"><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><button type="button" id="kZu">Schließen</button></div>
   </section>
-  <section class="blatt" id="bewegen" hidden>
-        <div class="reihe rolle"><button type="button" data-lauf="gehen" aria-pressed="false">Gehen</button><button type="button" data-lauf="winken" aria-pressed="false">Winken</button><button type="button" data-lauf="beuge" aria-pressed="false">Kniebeuge</button><button type="button" id="leben" aria-pressed="false">Herzschlag und Atmung</button><button type="button" id="ruhe">Grundstellung</button></div>
-    <div class="reihe rolle" role="group" aria-label="Seite für Arme und Beine"><button type="button" data-wer="beide" aria-pressed="true">Beide Seiten</button><button type="button" data-wer="links" aria-pressed="false">Links</button><button type="button" data-wer="rechts" aria-pressed="false">Rechts</button></div>
-    <div id="regler"></div>
-    <p class="klein">Die Bewegungen sind vereinfacht und zeigen nicht exakt, wie sich Gewebe verformt.</p>
+  <section class="blatt" id="bewegen" hidden aria-label="Bewegen">
+    <div class="rolle" id="laeufe"><button type="button" id="ruhe" hidden>⟲ Grundstellung</button><button type="button" id="selbst" aria-pressed="false">✋ Selbst</button></div>
+    <div class="zeile" id="spieler" hidden><button type="button" class="rund" id="halt" aria-label="Anhalten">⏸</button><input type="range" id="stand" min="0" max="1000" value="0" aria-label="Stelle in der Bewegung"><button type="button" class="rund" id="tempo" aria-label="Tempo: normal">1×</button></div>
+    <div id="hand" hidden>
+      <div class="rolle" id="gelenke"></div>
+      <div class="zeile"><input type="range" id="regler" aria-label="Gelenk bewegen"><button type="button" id="wer">Beide</button></div>
+    </div>
   </section>
   <section class="blatt" id="durchsicht" hidden>
     <p class="klein" style="margin:0 0 6px">Deckkraft: nach links wird die Ebene durchsichtig.</p>
@@ -87,12 +93,13 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
   </section>
   <section class="blatt" id="menue" hidden>
     <h2>HumanMed</h2>
-    <div class="reihe"><button type="button" id="installieren">Als App installieren</button><a class="knopf" id="datei" href="humanmed.html" download="HumanMed.html">Als Datei herunterladen (14 MB)</a><button type="button" id="teilen">Teilen</button></div>
+    <div class="reihe"><button type="button" id="installieren">Als App installieren</button><a class="knopf" id="datei" href="humanmed.html" download="HumanMed.html">Als Datei herunterladen (15 MB)</a><button type="button" id="teilen">Teilen</button></div>
     <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen.</p>
     <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
+    <p class="klein">Die Bewegungen sind an echten Menschen aufgezeichnet und auf 16 Gelenke dieses Körpers übertragen. Finger, Schulterblätter und einzelne Wirbel bewegen sich dabei nicht für sich. The data used in this project was obtained from <a href="http://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217. BVH-Fassung: Bruce Hahne, cgspeed.com.</p>
     <p class="klein">3D-Modelle, vereinfacht und bearbeitet: <a href="https://www.z-anatomy.com/">Z-Anatomy</a>, The open source atlas of anatomy, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; beruht auf BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>. Darin auch: Cranial Nerves and Foramina (University of Dundee, CAHID, CC BY 4.0), Anatomy of the Inner Ear (University of Dundee School of Medicine, CC BY-NC-SA 4.0), Kidney (lissiecowley, CC BY-NC 4.0), Brainder und White matter (University of Washington).</p>
   </section>
-  <div class="leiste"><button type="button" data-blatt="bewegen" aria-expanded="false">🚶 Bewegen</button><button type="button" data-blatt="durchsicht" aria-expanded="false">◐ Durchsicht</button></div>
+  <div class="leiste"><button type="button" data-blatt="bewegen" aria-expanded="false">🚶 Bewegen</button><button type="button" data-blatt="durchsicht" aria-expanded="false">◐ Durchsicht</button><button type="button" id="leben" aria-pressed="false">♥ Herz und Atmung</button></div>
   <nav id="ebenen" aria-label="Körpersysteme ein- und ausblenden"></nav>
 </footer>
 <!--SKRIPT-->

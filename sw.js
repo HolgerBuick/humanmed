@@ -1,5 +1,5 @@
 // Netz zuerst, damit neue Stände sofort ankommen; ohne Netz aus dem Speicher.
-const C = 'humanmed-2', DATEIEN = ['./', 'manifest.webmanifest', 'icon-192.png', 'modelle/gelenke.json', 'modelle/skelett.bin'];
+const C = 'humanmed-3', DATEIEN = ['./', 'manifest.webmanifest', 'icon-192.png', 'modelle/gelenke.json', 'modelle/skelett.bin'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(DATEIEN))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

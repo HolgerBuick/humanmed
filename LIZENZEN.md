@@ -15,3 +15,14 @@ In Z-Anatomy enthalten:
 - Brainder und White matter, University of Washington
 
 Wegen der Teile mit „NC“ dürfen die Modelle so nicht kommerziell genutzt werden.
+
+# Bewegungen
+
+`modelle/bewegungen.bin` enthält Ausschnitte aus der CMU Graphics Lab Motion Capture Database,
+auf die 16 Gelenke des Modells übertragen, geglättet und zu Schleifen geschlossen
+(`build/bewegungen.mjs`, `build/bewegungen.json`). Die Daten sind weltweit frei für Forschung
+und kommerzielle Projekte.
+
+The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu).
+The database was created with funding from NSF EIA-0196217.
+BVH-Fassung: Bruce Hahne, cgspeed.com

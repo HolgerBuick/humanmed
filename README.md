@@ -4,7 +4,8 @@ Der menschliche Körper in 3D: https://holgerbuick.github.io/humanmed/
 
 - Skelett, Muskeln, Kreislauf, Nerven, Organe, Lymphe, Bänder und Haut einzeln oder zusammen
 - drehen, vergrößern, antippen (Name deutsch, lateinisch, englisch), suchen, ausblenden
-- Gelenke bewegen, Gehen, Winken, Kniebeuge, Herzschlag und Atmung
+- 21 aufgezeichnete Bewegungen (Gehen, Treppe, Rad, Salto, Tanz, Yoga …), anhalten, langsam, Bild für Bild
+- Gelenke von Hand bewegen, Herzschlag und Atmung
 - als App installierbar (läuft dann ohne Netz), als einzelne HTML-Datei herunterladbar, teilbar
 
 Zum Lernen, nicht für Diagnosen oder Behandlung.
@@ -20,4 +21,9 @@ Die Dateien unter `modelle/` entstehen aus den FBX-Dateien von
 
     npm run modelle -- /pfad/zu/FBX
 
-Lizenzen der 3D-Modelle: [LIZENZEN.md](LIZENZEN.md)
+Die Bewegungen (`modelle/bewegungen.bin`) entstehen aus BVH-Dateien der CMU Motion Capture Database;
+welche Ausschnitte, steht in `build/bewegungen.json`:
+
+    node build/bewegungen.mjs /pfad/zu/BVH
+
+Lizenzen der 3D-Modelle und Bewegungen: [LIZENZEN.md](LIZENZEN.md)

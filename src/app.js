@@ -32,7 +32,7 @@ szene.add(new THREE.HemisphereLight('#ffffff', '#38404f', 1.7));
 const licht = new THREE.DirectionalLight('#fff6ec', 1.6); licht.position.set(60, 90, 160);
 kamera.add(licht); szene.add(kamera);
 
-let schmutzig = true;
+let schmutzig = true, lauf = null; // lauf: die gerade gespielte Bewegung
 const neu = () => { schmutzig = true; };
 steuerung.addEventListener('change', neu);
 // Solange „Bewegen“ offen ist, endet die Bühne über dem Feld, damit man den ganzen Körper sieht.
@@ -48,9 +48,10 @@ addEventListener('resize', groesse); groesse();
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
   const H = renderer.domElement.clientHeight, oben = 56, unten = H < innerHeight ? 4 : 129;
-  const hoehe = Math.max(175 * H / Math.max(160, H - oben - unten), 80 / kamera.aspect);
-  const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16)));
-  steuerung.target.set(...ziel ?? [0, 86 + (oben - unten) / 2 * hoehe / H, 0]);
+  const r = lauf?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
+  const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
+  const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
+  steuerung.target.set(...ziel ?? [r.mitte[0], r.mitte[1] + (oben - unten) / 2 * hoehe / H, r.mitte[2]]);
   kamera.position.set(...richtung).normalize().multiplyScalar(d).add(steuerung.target);
   steuerung.update(); neu();
 }
@@ -251,6 +252,11 @@ function treffer(x, y) {
   return p[2] ? { e:ebenen[EBENEN[p[2]-1][0]], nr:p[0] + 256 * p[1] } : null;
 }
 let start = null, finger = 0;
+// Geht das Loslassen eines Fingers verloren (Anruf, Systemgeste), zählte der nächste als zweiter und Drehen ginge nicht mehr.
+addEventListener('pointerdown', ev => {
+  if (!ev.isPrimary) return;
+  finger = 0; steuerung._pointers.length = 0; steuerung._pointerPositions = {};
+}, true);
 renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = finger === 1 ? [ev.clientX, ev.clientY, performance.now()] : null; });
 addEventListener('pointercancel', () => { finger = 0; start = null; });
 addEventListener('pointerup', ev => {
@@ -285,83 +291,122 @@ $('#funde').onclick = async ev => {
 };
 
 // ---------- Bewegen ----------
-// Winkel in Grad. + beim Armheben heißt vom Körper weg bzw. nach vorn.
-const REGLER = [
-  ['armSeit','Arme seitlich',0,110], ['armVor','Arme nach vorn',-40,140], ['ellbogen','Ellenbogen',0,140],
-  ['huefte','Hüfte',-20,100], ['knie','Knie',0,130], ['rumpfBeuge','Rumpf beugen',-15,45], ['rumpfDreh','Rumpf drehen',-35,35],
-  ['kopfDreh','Kopf drehen',-70,70], ['kopfNeige','Kopf nicken',-30,35]];
-const haltung = Object.fromEntries(REGLER.map(r => [r[0], 0]));
-let wer = 'beide', bewegung = null, leben = false, t0 = 0;
-$('#regler').innerHTML = REGLER.map(([id, name, a, b]) => `<label>${name}<input type="range" data-regler="${id}" min="${a}" max="${b}" value="0"></label>`).join('');
-$('#regler').oninput = ev => { stoppe(); haltung[ev.target.dataset.regler] = +ev.target.value; stelle(); };
-document.querySelectorAll('[data-wer]').forEach(b => b.onclick = () => {
-  wer = b.dataset.wer; document.querySelectorAll('[data-wer]').forEach(x => x.setAttribute('aria-pressed', x === b)); stelle();
-});
 const rad = THREE.MathUtils.degToRad;
 const linksPlus = G.xLinks > 0 ? 1 : -1;
-function glied(seit, w) {
-  // seit: +1 linke Körperseite, -1 rechte
-  const arm = seit > 0 ? 4 : 7, bein = seit > 0 ? 10 : 13;
-  knochen[arm].rotation.set(rad(-w.armVor), 0, rad(w.armSeit) * seit * linksPlus, 'ZXY');
-  knochen[arm+1].rotation.x = rad(-w.ellbogen);
-  knochen[bein].rotation.x = rad(-w.huefte);
-  knochen[bein+1].rotation.x = rad(w.knie);
-}
-const NULL = { armSeit:0, armVor:0, ellbogen:0, huefte:0, knie:0 };
-function stelle(links = wer === 'rechts' ? NULL : haltung, rechts = wer === 'links' ? NULL : haltung) {
-  glied(1, links); glied(-1, rechts);
-  knochen[1].rotation.set(rad(haltung.rumpfBeuge)/2, rad(haltung.rumpfDreh)/2, 0);
+// Von Hand: Name, Grenzen in Grad, betroffene Gelenke. Arme und Beine gibt es links (s = 1) und rechts (s = -1).
+const REGLER = [
+  ['armSeit','Arm seitlich',0,110], ['armVor','Arm nach vorn',-40,140], ['ellbogen','Ellenbogen',0,140], ['hand','Handgelenk',-60,70],
+  ['huefte','Hüfte',-20,100], ['knie','Knie',0,130], ['fuss','Fuß',-45,20], ['rumpfBeuge','Rumpf beugen',-15,45], ['rumpfDreh','Rumpf drehen',-35,35],
+  ['kopfDreh','Kopf drehen',-70,70], ['kopfNeige','Kopf nicken',-30,35]];
+const SEITIG = 7;
+const leer = () => Object.fromEntries(REGLER.map(r => [r[0], 0]));
+const haltung = { links:leer(), rechts:leer() };
+let wer = 'beide', gelenk = REGLER[0];
+function stelle() {
+  for (const [w, s, arm, bein] of [[haltung.links, 1, 4, 10], [haltung.rechts, -1, 7, 13]]) {
+    knochen[arm].rotation.set(rad(-w.armVor), 0, rad(w.armSeit) * s * linksPlus, 'ZXY');
+    knochen[arm+1].rotation.set(rad(-w.ellbogen), 0, 0);
+    knochen[arm+2].rotation.set(rad(-w.hand), 0, 0);
+    knochen[bein].rotation.set(rad(-w.huefte), 0, 0);
+    knochen[bein+1].rotation.set(rad(w.knie), 0, 0);
+    knochen[bein+2].rotation.set(rad(-w.fuss), 0, 0);
+  }
+  const w = haltung.links;
+  knochen[0].rotation.set(0, 0, 0); knochen[0].position.set(...G.gelenke[0]);
+  knochen[1].rotation.set(rad(w.rumpfBeuge)/2, rad(w.rumpfDreh)/2, 0);
   knochen[2].rotation.copy(knochen[1].rotation);
-  knochen[3].rotation.set(rad(haltung.kopfNeige), rad(haltung.kopfDreh), 0, 'YXZ');
+  knochen[3].rotation.set(rad(w.kopfNeige), rad(w.kopfDreh), 0, 'YXZ');
   neu();
 }
-function stoppe() {
-  bewegung = null; knochen[0].position.y = G.gelenke[0][1]; knochen[10].rotation.z = 0; knochen[8].rotation.set(0, 0, 0);
-  document.querySelectorAll('[data-lauf]').forEach(x => x.setAttribute('aria-pressed', false));
+$('#gelenke').innerHTML = REGLER.map(([id, name]) => `<button type="button" data-gelenk="${id}" aria-pressed="false">${name}</button>`).join('');
+function zeigeRegler() {
+  const [id, name, a, b] = gelenk, seitig = REGLER.indexOf(gelenk) < SEITIG, r = $('#regler');
+  r.min = a; r.max = b; r.value = haltung[seitig && wer === 'rechts' ? 'rechts' : 'links'][id]; r.setAttribute('aria-label', name);
+  $('#wer').hidden = !seitig; $('#wer').textContent = { beide:'Beide', links:'Links', rechts:'Rechts' }[wer];
+  document.querySelectorAll('[data-gelenk]').forEach(x => x.setAttribute('aria-pressed', x.dataset.gelenk === id));
 }
-function ruhe() {
-  stoppe(); for (const k in haltung) haltung[k] = 0;
-  document.querySelectorAll('[data-regler]').forEach(i => { i.value = 0; }); stelle();
-}
-$('#ruhe').onclick = ruhe;
-document.querySelectorAll('[data-lauf]').forEach(b => b.onclick = () => {
-  const an = b.getAttribute('aria-pressed') !== 'true';
-  ruhe(); if (!an) return;
-  b.setAttribute('aria-pressed', true); bewegung = b.dataset.lauf; t0 = performance.now();
-});
-$('#leben').onclick = () => { leben = !leben; $('#leben').setAttribute('aria-pressed', leben); if (!leben) puls.herz.value = puls.atem.value = 0; neu(); };
-const laenge = (a, b) => G.gelenke[a][1] - G.gelenke[b][1];
-function animiere(zeit) {
-  const s = (zeit - t0) / 1000;
-  if (bewegung === 'gehen') {
-    const p = s * 4.6;
-    const seite = phase => ({ armSeit:5, armVor:-Math.sin(phase) * 24, ellbogen:18 + Math.max(0, -Math.sin(phase)) * 20,
-      huefte:Math.sin(phase) * 27, knie:8 + Math.max(0, Math.cos(phase)) * 52 });
-    stelle(seite(p), seite(p + Math.PI));
-    knochen[0].position.y = G.gelenke[0][1] + Math.cos(2*p) * 1.2;
-  } else if (bewegung === 'winken') {
-    stelle(NULL, { ...NULL, armSeit:95, armVor:10, ellbogen:0 });
-    knochen[8].rotation.set(0, 0, -rad(95 + Math.sin(s*7) * 28) * linksPlus);
-    knochen[3].rotation.z = rad(6) * linksPlus;
-  } else if (bewegung === 'beuge') {
-    const a = (1 - Math.cos(s * 1.7)) / 2;
-    const w = { armSeit:4, armVor:80*a, ellbogen:0, huefte:80*a, knie:120*a };
-    haltung.rumpfBeuge = 28*a; stelle(w, w); haltung.rumpfBeuge = 0;
-    const ober = laenge(10, 11), unter = laenge(11, 12);
-    knochen[0].position.y = G.gelenke[0][1] - ober * (1 - Math.cos(rad(80*a))) - unter * (1 - Math.cos(rad(40*a)));
+$('#gelenke').onclick = ev => { const b = ev.target.closest('button'); if (b) { gelenk = REGLER.find(r => r[0] === b.dataset.gelenk); zeigeRegler(); } };
+$('#wer').onclick = () => { wer = { beide:'links', links:'rechts', rechts:'beide' }[wer]; zeigeRegler(); };
+$('#regler').oninput = ev => {
+  const seitig = REGLER.indexOf(gelenk) < SEITIG;
+  for (const s of ['links','rechts']) if (!seitig || wer === 'beide' || wer === s) haltung[s][gelenk[0]] = +ev.target.value;
+  $('#ruhe').hidden = false; stelle();
+};
+
+// Aufgezeichnete Bewegungen (build/bewegungen.mjs): je Bild 16 Drehungen und die Lage der Hüfte
+let sammlung;
+const holeBewegungen = () => sammlung ??= entpacke('bewegungen.bin').then(puffer => {
+  const n = new DataView(puffer).getUint32(0, true), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(puffer, 4, n)));
+  let o = 4 + n;
+  for (const l of kopf.liste) {
+    l.werte = new Int16Array(puffer, o, l.bilder * 51); o += l.bilder * 102; l.dauer = l.bilder / kopf.rate;
+    const [a, b] = [l.min, l.max], breit = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    l.rahmen = { hoch:b[1] - a[1] + 6, breit:Math.max(80, breit * .85), tief:breit * .3, mitte:a.map((x, i) => (x + b[i]) / 2) };
   }
+  return Object.fromEntries(kopf.liste.map(l => [l.id, l]));
+}).catch(f => { sammlung = null; throw f; });
+const TEMPO = [[1,'1×','normal'], [.5,'½×','halb'], [.25,'¼×','viertel']];
+let stand = 0, spielt = true, tempo = 0, alteZeit = 0, blende = 1, vorher = null;
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new THREE.Vector3();
+const liesQ = (q, w, o) => { const x = w[o] / 32767, y = w[o+1] / 32767, z = w[o+2] / 32767; return q.set(x, y, z, Math.sqrt(Math.max(0, 1 - x*x - y*y - z*z))); };
+function stelleBild() {
+  const w = lauf.werte, f = stand * lauf.bilder, i = Math.floor(f) % lauf.bilder, a = i * 51, b = (i + 1) % lauf.bilder * 51, t = f - Math.floor(f);
+  knochen.forEach((k, n) => {
+    liesQ(qa, w, a + n*3).slerp(liesQ(qb, w, b + n*3), t);
+    if (blende < 1) k.quaternion.slerpQuaternions(vorher.q[n], qa, blende); else k.quaternion.copy(qa);
+  });
+  pa.set(...[48, 49, 50].map(n => (w[a+n] * (1 - t) + w[b+n] * t) / 100));
+  if (blende < 1) knochen[0].position.lerpVectors(vorher.p, pa, blende); else knochen[0].position.copy(pa);
+  neu();
 }
+function spiele(zeit) {
+  const dt = Math.min(.1, (zeit - alteZeit) / 1000); alteZeit = zeit;
+  if (!lauf || (!spielt && blende >= 1)) return;
+  if (blende < 1) blende = Math.min(1, blende + dt / .4);
+  if (spielt) { stand = (stand + dt * TEMPO[tempo][0] / lauf.dauer) % 1; $('#stand').value = stand * 1000; }
+  stelleBild();
+}
+function halte(an) { spielt = !an; $('#halt').textContent = an ? '▶' : '⏸'; $('#halt').setAttribute('aria-label', an ? 'Abspielen' : 'Anhalten'); }
+// art: null = Grundstellung, 'selbst' oder eine Bewegung
+function modus(art) {
+  const l = typeof art === 'object' ? art : null, hatte = lauf;
+  if (l) { vorher = { q:knochen.map(k => k.quaternion.clone()), p:knochen[0].position.clone() }; blende = 0; stand = 0; halte(false); }
+  lauf = l;
+  if (!l) { for (const s of ['links','rechts']) Object.assign(haltung[s], leer()); stelle(); zeigeRegler(); }
+  $('#spieler').hidden = !l; $('#hand').hidden = art !== 'selbst'; $('#ruhe').hidden = !l;
+  $('#selbst').setAttribute('aria-pressed', art === 'selbst');
+  document.querySelectorAll('[data-lauf]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lauf === l?.id));
+  groesse();
+  if (l) blick(l.blick); else if (hatte) blick();
+}
+$('#ruhe').onclick = () => { modus($('#hand').hidden ? null : 'selbst'); $('#laeufe').scrollTo({ left:0, behavior:'smooth' }); };
+$('#selbst').onclick = () => { const an = $('#hand').hidden; modus(an ? 'selbst' : null); };
+$('#halt').onclick = () => halte(spielt);
+$('#tempo').onclick = () => { tempo = (tempo + 1) % TEMPO.length; $('#tempo').textContent = TEMPO[tempo][1]; $('#tempo').setAttribute('aria-label', 'Tempo: ' + TEMPO[tempo][2]); };
+$('#stand').oninput = ev => { halte(true); blende = 1; stand = Math.min(.9999, ev.target.value / 1000); stelleBild(); };
+$('#laeufe').addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-lauf]'); if (!b) return;
+  modus(b.getAttribute('aria-pressed') === 'true' ? null : (await holeBewegungen())[b.dataset.lauf]);
+});
+async function zeigeLaeufe() {
+  if ($('[data-lauf]')) return;
+  try {
+    const liste = Object.values(await holeBewegungen());
+    if (!$('[data-lauf]')) $('#laeufe').insertAdjacentHTML('beforeend', liste.map(l => `<button type="button" data-lauf="${l.id}" aria-pressed="false">${l.name}</button>`).join(''));
+  } catch (f) { console.error(f); melde('Bewegungen konnten nicht geladen werden. Besteht eine Verbindung?', 5000); }
+}
+let leben = false;
+$('#leben').onclick = () => { leben = !leben; $('#leben').setAttribute('aria-pressed', leben); if (!leben) puls.herz.value = puls.atem.value = 0; neu(); };
 
 renderer.setAnimationLoop(zeit => {
   steuerung.update();
-  if (bewegung) animiere(zeit);
+  spiele(zeit);
   if (leben) {
     const schlag = (zeit / 850) % 1;
     puls.herz.value = Math.exp(-((schlag - .12) ** 2) / .004) + .6 * Math.exp(-((schlag - .34) ** 2) / .003);
     puls.atem.value = (1 - Math.cos(zeit / 4000 * 2 * Math.PI)) / 2;
     schmutzig = true;
   }
-  if (bewegung) schmutzig = true;
   if (!schmutzig) return;
   schmutzig = false;
   renderer.render(szene, kamera);
@@ -374,6 +419,7 @@ document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-blatt]').forEach(x => x.setAttribute('aria-expanded', false));
   blatt.hidden = !auf; if (auf) waehle(null);
   document.querySelectorAll(`[data-blatt="${b.dataset.blatt}"]`).forEach(x => x.setAttribute('aria-expanded', auf));
+  if (auf && blatt.id === 'bewegen') zeigeLaeufe();
   einpassen();
 });
 const ADRESSE = 'https://holgerbuick.github.io/humanmed/';
@@ -395,7 +441,7 @@ else if ('serviceWorker' in navigator) {
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {
     for (const [id] of EBENEN) await fetch(`modelle/${id}.bin`).catch(() => {});
-    await fetch('modelle/namen.json').catch(() => {});
+    for (const f of ['namen.json', 'bewegungen.bin']) await fetch('modelle/' + f).catch(() => {});
   }, 4000));
 }
 
@@ -403,4 +449,4 @@ else if ('serviceWorker' in navigator) {
 blick();
 await zeige('skelett', true);
 $('#laden').hidden = true;
-window.humanmed = { deck, zeige, blick, ebenen, treffer, waehle, heran, stelle, haltung };
+window.humanmed = { steuerung, deck, zeige, blick, ebenen, treffer, waehle, heran, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
