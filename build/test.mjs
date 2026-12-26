@@ -158,7 +158,8 @@ assert.deepEqual(await s.evaluate(async () => {
   return schlecht;
 }), []);
 // Wer im geöffneten Link neu startet, landet wieder dort; ohne Link beginnt alles wie immer
-await s.goto(url + '#s=skeletal-system/skull'); await s.reload(); await bereit(); assert.match(await s.locator('#kName').innerText(), /Schädel/);
+await s.goto(url + '#s=skeletal-system/skull'); await s.reload(); await bereit(); assert.match(await s.locator('#kName').innerText(), /Schädel/); assert.match(await s.locator('#kKasten:visible').getAttribute('href'), /baukasten\/\?app=medizin#skeletal-system\/skull$/);
+await s.locator('#kNur').click(); await s.locator('#kZu').click(); assert(!await s.locator('#kKasten').isVisible());
 await s.goto(url); await s.reload(); await bereit(); assert.equal(await s.locator('#karte').isVisible(), false); assert.equal(await an(), 'skelett');
 };
 teile.Eingebettet = async ({ s }) => {
@@ -185,7 +186,7 @@ const post = () => s.evaluate(() => post.splice(0)), tippe = async en => {
   await s.mouse.click(x, y); await s.waitForFunction(() => post.length); return post(); };
 await s.waitForFunction(() => post.length); assert.deepEqual(await post(), ['bereit']);
 await s.waitForTimeout(800);
-assert.deepEqual(await tippe('Femur'), ['gewaehlt skeletal-system/femur']);
+assert.deepEqual(await tippe('Femur'), ['gewaehlt skeletal-system/femur']); assert.equal(await f.locator('#kKasten').isHidden(), true);
 await f.evaluate(() => { humanmed.steuerung.target.y -= 30; humanmed.steuerung.object.position.y -= 30; }); await s.waitForTimeout(500);
 assert.deepEqual(await tippe('Tibia'), ['gewaehlt skeletal-system/tibia']); assert.match(await f.locator('#kName').innerText(), /Schienbein/);
 await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#s=skeletal-system/femur');

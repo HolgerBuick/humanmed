@@ -253,7 +253,7 @@ function waehle(e, nr, gruppe = [{ e, nr }], name) {
   $('#kSystem').textContent = EBENEN[e.nr][1];
   const o = ortFuer(e.id, t, ort?.def.id);
   $('#kOrt').hidden = !o; $('#kOrt').textContent = o ? `🔍 ${o.ort.name} einzeln ansehen` : '';
-  $('#kOrt').onclick = () => oeffne(o.ort, o.s);
+  $('#kOrt').onclick = () => oeffne(o.ort, o.s); $('#kKasten').hidden = true; // zeigt sich, wenn der Eintrag dazu feststeht
 }
 const kennungen = liste => liste.map(x => kennung(x.e, x.nr));
 $('#kZu').onclick = () => waehle(null);
@@ -549,7 +549,7 @@ async function vonLink(ev) {
     .flatMap(([id, nrn]) => ebenen[id].mesh ? nrn.map(nr => ({ e:ebenen[id], nr })) : []);
   if (!teile.length) return; // nicht geladen, zeige() hat es gemeldet
   weg.clear(); nur = null; filtereAlle();
-  waehle(teile[0].e, teile[0].nr, teile, name); durchblick.value = 1;
+  waehle(teile[0].e, teile[0].nr, teile, name); imKasten(key); durchblick.value = 1;
   rahme([.15, 0, vonHinten(teile) ? -1 : 1]);
 }
 // Die gewählten Teile zwischen Kopfzeile und Infokarte einpassen
@@ -573,13 +573,15 @@ function vonHinten(teile) {
 // Rückweg: Steckt HumanMed in einer anderen Seite (Baukasten), erfährt sie, welcher Eintrag zum angetippten Teil gehört.
 const DRIN = parent !== window, anSeite = (method, params = {}) => { if (DRIN) parent.postMessage({ jsonrpc:'2.0', method, params }, '*'); };
 let rueck; // Kennung des Teils → Eintrag
+// Allein führt der Knopf auf der Karte mit diesem Eintrag in den Baukasten, neben die Texte der Lern-App.
+const imKasten = key => { $('#kKasten').hidden = DRIN || !key; $('#kKasten').href = 'https://holgerbuick.github.io/baukasten/?app=medizin#' + key; };
 async function sagWeiter(e, nr) {
-  if (!DRIN) return;
   const n = ++sprung;
   try { verweise ??= json('verweise.json'); rueck ??= new Map(Object.entries(await verweise).flatMap(([key, [, wo, eigene = wo]]) => Object.entries(eigene).flatMap(([id, l]) => l.map(x => [id + x, key])))); }
   catch (f) { console.error(f); verweise = null; return; }
   if (n !== sprung) return; // inzwischen etwas anderes
   const key = rueck.get(kennung(e, nr));
+  if (!DRIN) return imKasten(key);
   if (!key) return melde('Dazu gibt es noch keinen Text.');
   history.replaceState(null, '', '#s=' + key); // sonst bliebe ein späterer Link auf das vorige Teil ohne Wirkung
   anSeite('gewaehlt', { id:key });
