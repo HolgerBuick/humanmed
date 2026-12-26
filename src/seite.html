@@ -78,6 +78,11 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 .klein-drin :is(header, .leiste, .blatt, #bewegen, #ort), .klein-drin #karte > :not(h2), .klein-drin:has(#karte:not([hidden])) #ebenen { display:none; }
 .klein-drin #karte { position:static; align-self:flex-start; width:auto; max-width:calc(100% - 20px); margin-left:10px; padding:5px 14px; } .klein-drin #karte h2 { font-size:15px; }
 .klein-drin .blicke { top:8px; } .klein-drin .links { top:8px; left:10px; } .klein-drin #meldung { bottom:50px; }
+/* Vollbild: nur der Körper; Angetipptes zeigt unten seinen Namen */
+:root:not(.nur-bild) #vollbildZu { display:none; }
+#vollbildZu { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); width:42px; padding:0; opacity:.55; }
+.nur-bild :is(header, .blicke, .links, .leiste, #ebenen, .blatt, #bewegen, #ort), .nur-bild #karte > :not(h2) { display:none; }
+.nur-bild #karte { position:static; align-self:center; width:auto; max-width:calc(100% - 20px); padding:5px 14px; } .nur-bild #karte h2 { font-size:15px; }
 </style>
 </head>
 <body>
@@ -94,8 +99,10 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
   <button type="button" data-blick="0,0,1">Vorn</button>
   <button type="button" data-blick="0,0,-1">Hinten</button>
   <button type="button" data-blick="1,0,0">Seite</button>
+  <button type="button" id="vollbild" aria-label="Vollbild ohne Knöpfe">Vollbild</button>
 </div>
 <div class="links"><button type="button" id="zurueck">← Ganzer Mensch</button><button type="button" id="alles" hidden>Alles wieder zeigen</button></div>
+<button type="button" id="vollbildZu" aria-label="Vollbild beenden">✕</button>
 <div id="laden">Körper wird geladen …</div>
 <div id="meldung" role="status"></div>
 <footer>
@@ -120,7 +127,8 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
   <section class="blatt" id="menue" hidden>
     <h2>HumanMed</h2>
     <div class="reihe"><button type="button" id="installieren">Als App installieren</button><a class="knopf" id="datei" href="humanmed.html" download="HumanMed.html">Als Datei herunterladen (15 MB)</a><button type="button" id="teilen">Teilen</button></div>
-    <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen, Doppeltippen öffnet den Körperteil einzeln.</p>
+    <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen, Doppeltippen öffnet den Körperteil einzeln. „Vollbild“ blendet alle Knöpfe aus, ✕ oben rechts holt sie zurück.</p>
+    <p class="klein">Lymphknoten sind in Wirklichkeit nur wenige Millimeter groß. Hier sind sie vergrößert und schimmern durch Knochen und Muskeln. Lymphgefäße enthält das Modell nicht.</p>
     <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
     <p class="klein">Die Bewegungen sind an echten Menschen aufgezeichnet und auf diesen Körper übertragen. Die Biegung von Lende und Hals ist auf die einzelnen Wirbel verteilt. Schulterblätter, Schlüsselbeine und Zehen folgen einer Regel, sie wurden nicht gemessen. Finger bewegen sich nicht für sich. The data used in this project was obtained from <a href="http://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217. BVH-Fassung: Bruce Hahne, cgspeed.com.</p>
     <p class="klein">3D-Modelle, vereinfacht und bearbeitet: <a href="https://www.z-anatomy.com/">Z-Anatomy</a>, The open source atlas of anatomy, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; beruht auf BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>. Darin auch: Cranial Nerves and Foramina (University of Dundee, CAHID, CC BY 4.0), Anatomy of the Inner Ear (University of Dundee School of Medicine, CC BY-NC-SA 4.0), Kidney (lissiecowley, CC BY-NC 4.0), Brainder und White matter (University of Washington).</p>

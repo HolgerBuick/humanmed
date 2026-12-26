@@ -1,5 +1,5 @@
 // Netz zuerst, damit neue Stände sofort ankommen; ohne Netz aus dem Speicher.
-const C = 'humanmed-6', DATEIEN = ['./', 'manifest.webmanifest', 'icon-192.png', 'modelle/gelenke.json', 'modelle/skelett.bin'];
+const C = 'humanmed-7', DATEIEN = ['./', 'manifest.webmanifest', 'icon-192.png', 'modelle/gelenke.json', 'modelle/skelett.bin'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache:'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   // nur eigene alte Speicher löschen, andere Apps teilen sich die Adresse

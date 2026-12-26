@@ -43,24 +43,34 @@ const breit = matchMedia('(min-width:901px), (max-height:500px) and (min-width:6
 // Auf schmalen endet die Bühne über dem offenen Feld, damit man den ganzen Körper sieht.
 // Klein eingebettet, etwa im Baukasten: Dort verdeckten die Knöpfe sonst den Körper. Größer gezogen kommen sie wieder.
 const kleinDrin = () => document.documentElement.classList.contains('klein-drin');
+const nurBild = () => document.documentElement.classList.contains('nur-bild'); // Vollbild: alle Knöpfe weg
+const knotenPx = { value:0 }; // Lymphknoten: Mindestradius auf dem Bildschirm, je Längeneinheit Abstand zur Kamera
+let ganz = null; // Ziel und Abstand, solange der ganze Körper eingepasst ist
 function groesse() {
   document.documentElement.classList.toggle('klein-drin', window.parent !== window && innerHeight < 480);
   const feld = ['#bewegen', '#durchsicht', '#ort'].map($).find(f => !f.hidden);
-  const h = !feld || breit.matches || kleinDrin() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
+  const h = !feld || breit.matches || kleinDrin() || nurBild() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
+  knotenPx.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(16)) / h;
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); neu();
 }
-addEventListener('resize', groesse); groesse();
+addEventListener('resize', () => neuEinpassen()); groesse();
+// Größe übernehmen; wer nicht selbst herangeholt oder verschoben hat, sieht wieder den ganzen Körper
+function neuEinpassen() {
+  const r = kamera.position.clone().sub(steuerung.target), war = ganz && ganz.ziel.distanceTo(steuerung.target) < .5 && Math.abs(r.length() - ganz.d) < .5;
+  groesse(); if (war) blick(r.toArray());
+}
 
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
-  const H = renderer.domElement.clientHeight, oben = kleinDrin() ? 8 : 56, unten = H < innerHeight ? 4 : kleinDrin() ? ($('#karte').hidden ? H - $('#ebenen').getBoundingClientRect().top + 6 : 8) : H - $('.leiste').getBoundingClientRect().top + 6;
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 8 : 56, unten = nurBild() ? 8 : H < innerHeight ? 4 : kleinDrin() ? ($('#karte').hidden ? H - $('#ebenen').getBoundingClientRect().top + 6 : 8) : H - $('.leiste').getBoundingClientRect().top + 6;
   const r = lauf?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
   steuerung.target.set(...ziel ?? [r.mitte[0], r.mitte[1] + (oben - unten) / 2 * hoehe / H, r.mitte[2]]);
   kamera.position.set(...richtung).normalize().multiplyScalar(d).add(steuerung.target);
+  ganz = ziel ? null : { ziel:steuerung.target.clone(), d };
   steuerung.update(); neu();
 }
 
@@ -92,17 +102,25 @@ const deckVon = id => ort?.deck[id] ?? deck[id] ?? (id === 'haut' ? 35 : 100);
 
 function material(e) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62, metalness:0, side:THREE.DoubleSide });
+  if (e.id === 'lymphe') m.defines.KNOTEN = 1;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uEbene:{ value:e.nr }, uDurch:durchblick, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte });
+    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uEbene:{ value:e.nr }, uDurch:durchblick, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte, uKnoten:knotenPx });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float teil; attribute float regung; uniform sampler2D uStand; uniform float uHerz, uAtem; uniform vec3 uMitte;
         uniform sampler2D uMitten; uniform float uAus; uniform vec3 uZentrum; uniform int uDurch; varying vec3 vRuhe;
-        varying vec4 vStand; flat varying int vTeil;`)
+        varying vec4 vStand; flat varying int vTeil;
+        #ifdef KNOTEN
+        attribute vec4 knoten; uniform float uKnoten;
+        #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vTeil = int(teil + .5); vStand = texelFetch(uStand, ivec2(vTeil, 0), 0);
         if (regung > 0. && regung < 1.5) transformed = uMitte + (transformed - uMitte) * (1. - .09 * uHerz);
         else if (regung > 1.5) { vec3 c = vec3(uMitte.x * .2, uMitte.y, uMitte.z * .3); transformed = c + (transformed - c) * (1. + .06 * uAtem); }
+        #ifdef KNOTEN
+        // Echte Lymphknoten sind wenige Millimeter groß: aus der Ferne vergrößert, damit man sie sieht
+        if (knoten.w > 0.) transformed = knoten.xyz + (transformed - knoten.xyz) * max(2., uKnoten * distance(cameraPosition, knoten.xyz) / knoten.w);
+        #endif
         vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         if (uDurch == 1 && vStand.g > .5) gl_Position.z = gl_Position.z * .1 - gl_Position.w * .9;`);
@@ -116,6 +134,20 @@ function material(e) {
         if (uWahl == 1) gl_FragColor = vec4(float(vTeil % 256) / 255., float(vTeil / 256) / 255., float(uEbene + 1) / 255., 1.);`);
   };
   return m;
+}
+
+// Ein Teil wie „Nodi axillares“ besteht aus mehreren Kugeln. Je Punkt: Mitte und Radius seiner Kugel (0: kein Lymphknoten)
+const istKnoten = t => /\bnodes?\b/i.test(t.en), KNOTENFARBE = new THREE.Color('#6dff78');
+function knotenMitten(teile, pos, teil, index) {
+  const chef = Uint32Array.from(teil, (_, v) => v), wurzel = v => { while (chef[v] !== v) v = chef[v] = chef[chef[v]]; return v; };
+  for (let i = 0; i < index.length; i += 3) for (const j of [1, 2]) chef[wurzel(index[i+j])] = wurzel(index[i]);
+  const kugeln = new Map(), aus = new Float32Array(teil.length * 4), p = new THREE.Vector3();
+  for (let v = 0; v < teil.length; v++) if (istKnoten(teile[teil[v]])) {
+    const w = wurzel(v); if (!kugeln.has(w)) kugeln.set(w, new THREE.Box3()); kugeln.get(w).expandByPoint(p.fromArray(pos, 3*v));
+  }
+  for (const [w, b] of kugeln) kugeln.set(w, [...b.getCenter(p).toArray(), Math.max(...b.getSize(new THREE.Vector3()).toArray()) / 2]);
+  for (let v = 0; v < teil.length; v++) aus.set(kugeln.get(wurzel(v)) ?? [0,0,0,0], 4*v);
+  return aus;
 }
 
 async function lade(id) {
@@ -134,7 +166,7 @@ async function lade(id) {
     const mitte = puls.mitte.value;
     let v = 0;
     e.teile = kopf.teile.map((t, nr) => {
-      const box = new THREE.Box3(), p = new THREE.Vector3(), eigen = id === 'nerven' && TEILFARBEN.find(([r]) => r.test(t.en))?.[1];
+      const box = new THREE.Box3(), p = new THREE.Vector3(), eigen = id === 'nerven' ? TEILFARBEN.find(([r]) => r.test(t.en))?.[1] : id === 'lymphe' && istKnoten(t) && KNOTENFARBE;
       for (let k = 0; k < t.v; k++, v++) {
         teil[v] = nr; box.expandByPoint(p.fromArray(pos, 3*v));
         (eigen || farben[col[v]]).toArray(farbe, 3*v);
@@ -160,6 +192,15 @@ async function lade(id) {
     e.mesh = new THREE.SkinnedMesh(geo, material(e));
     e.mesh.frustumCulled = false; e.mesh.visible = false;
     szene.add(e.mesh); e.mesh.bind(skelett, new THREE.Matrix4());
+    if (id === 'lymphe') {
+      geo.setAttribute('knoten', new THREE.BufferAttribute(knotenMitten(e.teile, pos, teil, index), 4));
+      // Was von den Knoten hinter Knochen oder Muskeln liegt, schimmert durch: noch einmal zeichnen, nur wo etwas davor ist
+      const g = new THREE.BufferGeometry(); Object.assign(g.attributes, geo.attributes);
+      g.setIndex(new THREE.BufferAttribute(index.filter((_, i) => istKnoten(e.teile[teil[index[i - i % 3]]])), 1));
+      const m = material(e); Object.assign(m, { depthFunc:THREE.GreaterDepth, depthWrite:false, transparent:true, side:THREE.FrontSide, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
+      e.schimmer = new THREE.SkinnedMesh(g, m); e.schimmer.frustumCulled = false; e.schimmer.renderOrder = 1;
+      e.mesh.add(e.schimmer); e.schimmer.bind(skelett, new THREE.Matrix4());
+    }
     deckkraft(e); filtere(e);
     return e;
   })().catch(f => { delete e.versprechen; throw f; });
@@ -171,6 +212,7 @@ function deckkraft(e) {
   const m = e.mesh.material;
   if (m.transparent !== a < 1) m.needsUpdate = true;
   m.transparent = a < 1; m.depthWrite = a >= 1; m.opacity = a; e.mesh.renderOrder = e.id === 'haut' ? 3 : a < 1 ? 2 : 0;
+  if (e.schimmer) e.schimmer.material.opacity = .6 * a;
   neu();
 }
 
@@ -555,7 +597,7 @@ async function vonLink(ev) {
 // Die gewählten Teile zwischen Kopfzeile und Infokarte einpassen
 function rahme(richtung) {
   const kasten = kastenVon(gewaehlt), g = kasten.getSize(new THREE.Vector3()), m = kasten.getCenter(new THREE.Vector3());
-  const H = renderer.domElement.clientHeight, oben = kleinDrin() ? 6 : 60, unten = $(breit.matches && !kleinDrin() ? '.leiste' : '#karte').getBoundingClientRect().top - 10;
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 6 : 60, unten = $(breit.matches && !kleinDrin() && !nurBild() ? '.leiste' : '#karte').getBoundingClientRect().top - 10;
   const hoehe = Math.max(26, 1.5 * Math.max(g.y * H / Math.max(120, unten - oben), g.x / kamera.aspect));
   m.y -= (H / 2 - (oben + unten) / 2) / H * hoehe;
   blick(richtung, m.toArray(), hoehe / (2 * Math.tan(rad(16))) + g.z / 2);
@@ -592,6 +634,19 @@ addEventListener('resize', () => {
   if (warKlein === kleinDrin()) return;
   warKlein = kleinDrin(); if (gewaehlt && durchblick.value) rahme(kamera.position.clone().sub(steuerung.target).toArray());
 });
+
+// ---------- Vollbild: nur der Körper, keine Knöpfe ----------
+// Das iPhone kennt kein Vollbild für Webseiten; dort verschwinden nur die Knöpfe.
+function bildAllein(an) {
+  if (an === nurBild()) return;
+  document.documentElement.classList.toggle('nur-bild', an); neuEinpassen();
+  if (an) document.documentElement.requestFullscreen?.()?.catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$('#vollbild').onclick = () => bildAllein(true);
+$('#vollbildZu').onclick = () => bildAllein(false);
+addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) bildAllein(false); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape') bildAllein(false); });
 
 // ---------- Menü: installieren, herunterladen, teilen ----------
 document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {

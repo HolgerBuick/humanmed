@@ -130,6 +130,30 @@ for (const [width, height] of [[1280,800],[780,360],[360,600]]) {
   await s.waitForFunction(() => humanmed.ort?.rahmen); await erreichbar(s, '[data-szene], #oSeite, #oAus, #zurueck'); await s.click('#zurueck');
 }
 };
+teile.Vollbild = async ({ s }) => {
+// Lymphe: kein Muster-Knoten zwischen den Füßen, keine Zeigelinien, und von Weitem gut zu sehen
+await s.click('[data-ebene="lymphe"]'); await s.waitForFunction(() => humanmed.ebenen.lymphe?.mesh?.visible);
+assert.deepEqual(await s.evaluate(() => Object.values(humanmed.ebenen).flatMap(e => e.teile ?? []).filter(t => /[a-z]j$|malleolusi$|^Lymph node$/.test(t.en)).map(t => t.en)), []);
+const t = await s.evaluate(() => { const k = humanmed.steuerung.object, v = humanmed.steuerung.target.clone(), c = document.querySelector('canvas'); k.updateMatrixWorld(); let da = 0, n = 0;
+  for (const t of humanmed.ebenen.lymphe.teile) if (/popliteal|inguinal|cubital/i.test(t.en)) { t.box.getCenter(v).project(k); n++;
+    const x = (v.x + 1) / 2 * c.clientWidth, y = (1 - v.y) / 2 * c.clientHeight; let gut = false;
+    for (let a = -9; a <= 9 && !gut; a += 3) for (let b = -9; b <= 9 && !gut; b += 3) gut = humanmed.treffer(x + a, y + b)?.e.id === 'lymphe'; da += gut; }
+  return { da, n }; });
+assert.ok(t.n > 10 && t.da === t.n, 'Lymphknoten nicht zu sehen: ' + JSON.stringify(t));
+// Vollbild: nichts liegt vor dem Körper, der Körper wird größer, ✕ und Esc holen alles zurück
+const abstand = () => s.evaluate(() => humanmed.steuerung.object.position.distanceTo(humanmed.steuerung.target)), weit = await abstand();
+for (const zu of [() => s.click('#vollbildZu'), () => s.keyboard.press('Escape')]) {
+  await s.click('#vollbild'); await s.waitForTimeout(500);
+  assert.deepEqual(await s.evaluate(() => [...document.querySelectorAll('header, button, footer > *')].filter(b => b.offsetWidth && b.id !== 'vollbildZu').map(b => b.id || b.textContent)), []);
+  assert.equal(await s.evaluate(() => document.querySelector('canvas').clientHeight === innerHeight), true);
+  assert.ok(await abstand() < weit - 5, 'Körper nicht größer');
+  await zu(); await s.waitForTimeout(500);
+  await erreichbar(s, '.leiste button, [data-ebene], .blicke button'); assert.ok(Math.abs(await abstand() - weit) < 1);
+}
+// Angetipptes zeigt im Vollbild nur seinen Namen
+await s.click('#vollbild'); await s.evaluate(() => humanmed.waehle(humanmed.ebenen.skelett, 0));
+assert.equal(await s.locator('#kName').isVisible(), true); assert.equal(await s.locator('#kHeran').isVisible(), false);
+};
 teile.Links = async ({ s, bereit, lage, an }) => {
 const ruhe = await lage();
 // Link von außen: hinspringen und hervorheben, auch aus einer Einzelansicht und einer Bewegung heraus
@@ -210,7 +234,7 @@ for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await 
 await s.waitForTimeout(300); assert.equal((await mitte()).da, 'buehne', 'groß verdeckt');
 };
 teile.OhneNetz = async ({ s, kontext, bereit }) => {
-const namen = fs.readdirSync('modelle'), fehlt = () => s.evaluate(async namen => { const da = (await (await caches.open('humanmed-6')).keys()).map(k => k.url); return namen.filter(n => !da.some(u => u.endsWith('/modelle/' + n))); }, namen);
+const namen = fs.readdirSync('modelle'), fehlt = () => s.evaluate(async namen => { const da = (await (await caches.open('humanmed-7')).keys()).map(k => k.url); return namen.filter(n => !da.some(u => u.endsWith('/modelle/' + n))); }, namen);
 for (let i = 0; i < 60 && (await fehlt()).length; i++) await s.waitForTimeout(500);
 assert.deepEqual(await fehlt(), [], 'nicht für unterwegs gespeichert');
 await kontext.setOffline(true);

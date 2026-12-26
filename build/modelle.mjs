@@ -244,7 +244,9 @@ function benenne(roh) {
 fs.mkdirSync('modelle', { recursive:true });
 {
   const sys = NUR;
-  const teile = alle[sys.id];
+  // Ohne Zeigelinien für Beschriftungen und ohne den Muster-Lymphknoten im Nullpunkt zwischen den Füßen.
+  // Erst hier, damit sich die Gelenkpunkte dadurch nicht verschieben.
+  const teile = alle[sys.id].filter(t => !/[a-z)]j$|^Lateral.malleolusi$|^Lymph.node$/.test(t.name));
   const nv = teile.reduce((s,t) => s + t.P.length/3, 0), ni = teile.reduce((s,t) => s + t.I.length, 0);
   // Aufbau: Positionen int16[3n] | Gelenke uint8[5n] (a, b, c, Gewicht a, Gewicht b) | Farbe uint8[n] | Indizes als Differenzen int32
   const pos = new Int16Array(nv*3), skin = new Uint8Array(nv*5), col = new Uint8Array(nv), idx = new Int32Array(ni);
