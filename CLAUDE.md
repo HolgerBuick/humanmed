@@ -19,6 +19,7 @@
 - Lizenzangaben (LIZENZEN.md und im Menü der App) müssen erhalten bleiben.
 
 ## Gehört zum Baukasten
+Neue Teile oder Ansichten sind erst fertig, wenn dieser Lauf dort nichts mehr meldet.
 
 `HolgerBuick/baukasten` verbindet HumanMed, Lern-App, ChronoGlobe und Radio; Module sprechen nur mit ihm, nie miteinander. Architektur und Schnittstelle: dort `VERTRAG.md` (Regeln) und `UEBERGABE.md` (Gründe, Offenes); vor Änderungen am Zusammenspiel lesen.
 Von hier nutzt er `#s=paket/kennung` in der Adresse, die Meldung `gewaehlt` beim Antippen und `modelle/verweise.json`: nicht umbenennen, ohne dort mitzuändern.
