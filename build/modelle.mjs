@@ -5,6 +5,7 @@ import zlib from 'zlib';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { lymphbahnen } from './lymphbahnen.mjs';
 import { ELTERN, GRUPPE, KETTE, LENDE, HALS } from '../src/gelenke.js';
 globalThis.self = globalThis.window = globalThis;
 const warn = console.warn; console.warn = () => {};
@@ -247,6 +248,7 @@ fs.mkdirSync('modelle', { recursive:true });
   // Ohne Zeigelinien für Beschriftungen und ohne den Muster-Lymphknoten im Nullpunkt zwischen den Füßen.
   // Erst hier, damit sich die Gelenkpunkte dadurch nicht verschieben.
   const teile = alle[sys.id].filter(t => !/[a-z)]j$|^Lateral.malleolusi$|^Lymph.node$/.test(t.name));
+  if (sys.id === 'lymphe') teile.push(...lymphbahnen(xLinks, F.lymphe));
   const nv = teile.reduce((s,t) => s + t.P.length/3, 0), ni = teile.reduce((s,t) => s + t.I.length, 0);
   // Aufbau: Positionen int16[3n] | Gelenke uint8[5n] (a, b, c, Gewicht a, Gewicht b) | Farbe uint8[n] | Indizes als Differenzen int32
   const pos = new Int16Array(nv*3), skin = new Uint8Array(nv*5), col = new Uint8Array(nv), idx = new Int32Array(ni);
@@ -255,18 +257,20 @@ fs.mkdirSync('modelle', { recursive:true });
     const n = t.P.length/3, armteil = sys.id !== 'skelett' && istArmteil(t);
     const nurRumpf = sys.id === 'organe' || /brain|cereb|gyr|sulc|ventric.*brain/i.test(t.name);
     for (let k = 0; k < n; k++) {
-      const x = t.P[3*k], y = t.P[3*k+1], z = t.P[3*k+2];
-      pos.set([Math.round(x*150), Math.round(y*150), Math.round(z*150)], 3*(v+k));
+      pos.set([0,1,2].map(j => Math.round(t.P[3*k+j] * 150)), 3*(v+k));
+      const [x, y, z] = (t.M ?? t.P).subarray(3*k, 3*k+3);
       const g = sys.id === 'skelett' ? [t.seg, t.seg, t.seg, 255, 0] : nurRumpf ? packe(rumpf(x, y, z).w)
         : armteil ? amArm(x, y, z) : y > 100 && y < 152 ? amRumpf(x, y, z) : amBein(x, y, z);
       skin.set(g, 5*(v+k));
       col[v+k] = t.C[k];
     }
     for (const j of t.I) { idx[i++] = j + v - vorher; vorher = j + v; }
-    info.push({ ...benenne(t.name), v:n, i:t.I.length });
+    info.push({ ...t.titel ?? benenne(t.name), v:n, i:t.I.length });
     v += n;
   }
-  process.send?.(info.map(t => [t.en, t.la, t.s]));
+  const kurz = info.map(t => [t.en, t.la, t.s]);
+  if (process.send) process.send(kurz);
+  else fs.writeFileSync('modelle/namen.json', JSON.stringify({ ...JSON.parse(fs.readFileSync('modelle/namen.json')), [sys.id]:kurz })); // nur diese Ebene: node build/modelle.mjs <Quelle> lymphe
   const kopf = Buffer.from(JSON.stringify({ nv, ni, teile:info }));
   const laenge = Buffer.alloc(4); laenge.writeUInt32LE(kopf.length);
   const roh = Buffer.concat([laenge, kopf, Buffer.from(pos.buffer), Buffer.from(skin.buffer), Buffer.from(col.buffer), Buffer.from(idx.buffer)]);

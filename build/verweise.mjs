@@ -114,7 +114,7 @@ const GEHOERT = {
     ['taenia', 'Taeniae coli'], ['meso appendix', 'Mesentery'], ['parathyroid', 'Parathyroid glands', 'endocrine-system'], ['adenohypophysis', 'Anterior pituitary', 'endocrine-system'],
     ['corpus spongiosum', 'Corpus spongiosum', 'reproductive-system'], ['nose|nasal', 'Nasal cavity', 'respiratory-system'], ['segmental bronchus', 'Segmental bronchi', 'respiratory-system'],
     ['bronchus', 'Lobar bronchi', 'respiratory-system'], ['lobe of.*lung', 'Lungs and pleura', 'respiratory-system']],
-  lymphe: [['tonsil', 'Tonsils'], ['thymus', 'Thymus'], ['node', 'Lymph node']],
+  lymphe: [['tonsil', 'Tonsils'], ['thymus', 'Thymus'], ['trunk', 'Lymphatic trunks'], ['vessel', 'Lymphatic vessels'], ['node', 'Lymph node']],
   baender: [['intervertebral disc', 'Intervertebral disc'], ['nucleus pulposus', 'Nucleus pulposus'], ['ligamenta flava', 'Ligamentum flavum'],
     ['ligament of head of femur', 'Fovea capitis'], ['tibial collateral', 'Medial collateral ligament'], ['meniscus', 'Meniscus'], ['talocalcaneal', 'Subtalar joint'],
     ['temporomandibular', 'Temporomandibular joint'], ['sternoclavicular', 'Sternoclavicular joint'], ['acromioclavicular', 'Acromioclavicular joint'],

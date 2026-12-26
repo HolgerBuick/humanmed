@@ -4,6 +4,7 @@ Der menschliche Körper in 3D: https://holgerbuick.github.io/humanmed/
 
 - Skelett, Muskeln, Kreislauf, Nerven, Organe, Lymphe, Bänder und Haut einzeln oder zusammen
 - „Vollbild“ blendet alle Knöpfe aus; Lymphknoten sind vergrößert und schimmern durch, weil sie in echt nur wenige Millimeter groß sind
+- Lymphgefäße vereinfacht von Hand eingezeichnet (die Vorlage enthält keine)
 - drehen, vergrößern, antippen (Name deutsch, lateinisch, englisch), suchen, ausblenden
 - 21 aufgezeichnete Bewegungen (Gehen, Treppe, Rad, Salto, Tanz, Yoga …), anhalten, langsam, Bild für Bild
 - Gelenke von Hand bewegen, Herzschlag und Atmung

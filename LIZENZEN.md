@@ -7,6 +7,8 @@ unter **CC BY-SA 4.0**, soweit unten nichts anderes steht.
 - [Z-Anatomy](https://www.z-anatomy.com/), The open source atlas of anatomy, CC BY-SA 4.0
 - BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan
 
+Die Lymphgefäße sind nicht aus Z-Anatomy, sondern vereinfacht dazugezeichnet (`build/lymphbahnen.mjs`).
+
 In Z-Anatomy enthalten:
 
 - Cranial Nerves and Foramina, University of Dundee, CAHID, CC BY 4.0

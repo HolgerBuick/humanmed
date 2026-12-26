@@ -140,6 +140,12 @@ const t = await s.evaluate(() => { const k = humanmed.steuerung.object, v = huma
     for (let a = -9; a <= 9 && !gut; a += 3) for (let b = -9; b <= 9 && !gut; b += 3) gut = humanmed.treffer(x + a, y + b)?.e.id === 'lymphe'; da += gut; }
   return { da, n }; });
 assert.ok(t.n > 10 && t.da === t.n, 'Lymphknoten nicht zu sehen: ' + JSON.stringify(t));
+// Lymphgefäße: jeder Punkt hängt an einem Ring, sie sind antippbar und als vereinfacht gekennzeichnet
+const g = await s.evaluate(() => { const e = humanmed.ebenen.lymphe, l = e.teile.filter(t => t.schema), a = e.mesh.geometry.attributes, w = [];
+  for (let v = 0; v < a.teil.count; v++) if (e.teile[a.teil.getX(v)].schema) w.push(-a.knoten.getW(v));
+  humanmed.waehle(e, e.teile.find(t => t.en === 'Thoracic duct').nr);
+  const r = { n:l.length, min:Math.min(...w), max:Math.max(...w), name:document.querySelector('#kName').textContent, text:document.querySelector('#kSystem').textContent }; humanmed.waehle(null); return r; });
+assert.equal(g.n, 24); assert.ok(g.min > .08 && g.max < .4, JSON.stringify(g)); assert.equal(g.name, 'Milchbrustgang'); assert.match(g.text, /vereinfacht/);
 // Vollbild: nichts liegt vor dem Körper, der Körper wird größer, ✕ und Esc holen alles zurück
 const abstand = () => s.evaluate(() => humanmed.steuerung.object.position.distanceTo(humanmed.steuerung.target)), weit = await abstand();
 for (const zu of [() => s.click('#vollbildZu'), () => s.keyboard.press('Escape')]) {
@@ -234,7 +240,7 @@ for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await 
 await s.waitForTimeout(300); assert.equal((await mitte()).da, 'buehne', 'groß verdeckt');
 };
 teile.OhneNetz = async ({ s, kontext, bereit }) => {
-const namen = fs.readdirSync('modelle'), fehlt = () => s.evaluate(async namen => { const da = (await (await caches.open('humanmed-7')).keys()).map(k => k.url); return namen.filter(n => !da.some(u => u.endsWith('/modelle/' + n))); }, namen);
+const namen = fs.readdirSync('modelle'), fehlt = () => s.evaluate(async namen => { const da = (await (await caches.open('humanmed-8')).keys()).map(k => k.url); return namen.filter(n => !da.some(u => u.endsWith('/modelle/' + n))); }, namen);
 for (let i = 0; i < 60 && (await fehlt()).length; i++) await s.waitForTimeout(500);
 assert.deepEqual(await fehlt(), [], 'nicht für unterwegs gespeichert');
 await kontext.setOffline(true);

@@ -13,6 +13,7 @@
 - `src/gelenke.js`: Gelenkbaum (33 Gelenke) und Regel für den Schultergürtel, gemeinsam für App und `build/`. Nach Änderungen Modelle und Bewegungen neu erzeugen und in `sw.js` die Cache-Nummer erhöhen.
 - `build/bewegungen.mjs`: erzeugt `modelle/bewegungen.bin` aus den BVH-Dateien der CMU.
 - `build/modelle.mjs`: erzeugt `modelle/` aus den FBX-Dateien von Z-Anatomy, inklusive Gelenkzuordnung.
+- `build/lymphbahnen.mjs`: von Hand gesetzte, vereinfachte Lymphgefäße (nicht aus der Vorlage); nur diese Ebene neu: `node build/modelle.mjs ../quellen/za/Resources/Models/FBX lymphe`.
 - `build/verweise.mjs`: erzeugt `modelle/verweise.json` für Links von außen (`#s=paket/kennung`) und den Rückweg beim Antippen (`sagWeiter` in `src/app.js`), beides genutzt vom Baukasten.
 - `npm test`: Rauchtest im Browser, Teile laufen gleichzeitig; einzeln: `npm test -- Links`.
 - Lizenzangaben (LIZENZEN.md und im Menü der App) müssen erhalten bleiben.

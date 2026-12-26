@@ -120,6 +120,7 @@ function material(e) {
         #ifdef KNOTEN
         // Echte Lymphknoten sind wenige Millimeter groß: aus der Ferne vergrößert, damit man sie sieht
         if (knoten.w > 0.) transformed = knoten.xyz + (transformed - knoten.xyz) * max(2., uKnoten * distance(cameraPosition, knoten.xyz) / knoten.w);
+        else if (knoten.w < 0.) transformed = knoten.xyz + (transformed - knoten.xyz) * max(1., -.4 * uKnoten * distance(cameraPosition, knoten.xyz) / knoten.w);
         #endif
         vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -136,8 +137,9 @@ function material(e) {
   return m;
 }
 
+// Lymphgefäße (build/lymphbahnen.mjs) sind Rohre aus Ringen zu 6 Punkten. Je Punkt: Mitte des Rings und Radius, zur Unterscheidung negativ.
 // Ein Teil wie „Nodi axillares“ besteht aus mehreren Kugeln. Je Punkt: Mitte und Radius seiner Kugel (0: kein Lymphknoten)
-const istKnoten = t => /\bnodes?\b/i.test(t.en), KNOTENFARBE = new THREE.Color('#6dff78');
+const istKnoten = t => /\bnodes?\b/i.test(t.en), KNOTENFARBE = new THREE.Color('#6dff78'), BAHNFARBE = new THREE.Color('#25c79a');
 function knotenMitten(teile, pos, teil, index) {
   const chef = Uint32Array.from(teil, (_, v) => v), wurzel = v => { while (chef[v] !== v) v = chef[v] = chef[chef[v]]; return v; };
   for (let i = 0; i < index.length; i += 3) for (const j of [1, 2]) chef[wurzel(index[i+j])] = wurzel(index[i]);
@@ -147,6 +149,11 @@ function knotenMitten(teile, pos, teil, index) {
   }
   for (const [w, b] of kugeln) kugeln.set(w, [...b.getCenter(p).toArray(), Math.max(...b.getSize(new THREE.Vector3()).toArray()) / 2]);
   for (let v = 0; v < teil.length; v++) aus.set(kugeln.get(wurzel(v)) ?? [0,0,0,0], 4*v);
+  for (let v = 0; v < teil.length; v++) if (teile[teil[v]].schema) {
+    const m = new THREE.Vector3(); for (let k = 0; k < 6; k++) m.addScaledVector(p.fromArray(pos, 3*(v+k)), 1 / 6);
+    const r = -m.distanceTo(p); for (let k = 0; k < 6; k++) aus.set([...m.toArray(), r], 4*(v+k));
+    v += 5;
+  }
   return aus;
 }
 
@@ -166,7 +173,7 @@ async function lade(id) {
     const mitte = puls.mitte.value;
     let v = 0;
     e.teile = kopf.teile.map((t, nr) => {
-      const box = new THREE.Box3(), p = new THREE.Vector3(), eigen = id === 'nerven' ? TEILFARBEN.find(([r]) => r.test(t.en))?.[1] : id === 'lymphe' && istKnoten(t) && KNOTENFARBE;
+      const box = new THREE.Box3(), p = new THREE.Vector3(), eigen = id === 'nerven' ? TEILFARBEN.find(([r]) => r.test(t.en))?.[1] : id === 'lymphe' && (t.schema ? BAHNFARBE : istKnoten(t) && KNOTENFARBE);
       for (let k = 0; k < t.v; k++, v++) {
         teil[v] = nr; box.expandByPoint(p.fromArray(pos, 3*v));
         (eigen || farben[col[v]]).toArray(farbe, 3*v);
@@ -196,7 +203,7 @@ async function lade(id) {
       geo.setAttribute('knoten', new THREE.BufferAttribute(knotenMitten(e.teile, pos, teil, index), 4));
       // Was von den Knoten hinter Knochen oder Muskeln liegt, schimmert durch: noch einmal zeichnen, nur wo etwas davor ist
       const g = new THREE.BufferGeometry(); Object.assign(g.attributes, geo.attributes);
-      g.setIndex(new THREE.BufferAttribute(index.filter((_, i) => istKnoten(e.teile[teil[index[i - i % 3]]])), 1));
+      g.setIndex(new THREE.BufferAttribute(index.filter((_, i) => { const t = e.teile[teil[index[i - i % 3]]]; return t.schema || istKnoten(t); }), 1));
       const m = material(e); Object.assign(m, { depthFunc:THREE.GreaterDepth, depthWrite:false, transparent:true, side:THREE.FrontSide, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
       e.schimmer = new THREE.SkinnedMesh(g, m); e.schimmer.frustumCulled = false; e.schimmer.renderOrder = 1;
       e.mesh.add(e.schimmer); e.schimmer.bind(skelett, new THREE.Matrix4());
@@ -292,7 +299,7 @@ function waehle(e, nr, gruppe = [{ e, nr }], name) {
   $('#kName').textContent = h + (gruppe.length === 1 && seite(t) ? ` (${seite(t)})` : '');
   $('#kLatein').textContent = gleich && t.la && t.la !== h ? t.la : '';
   $('#kEnglisch').textContent = gleich && t.en !== h ? t.en : '';
-  $('#kSystem').textContent = EBENEN[e.nr][1];
+  $('#kSystem').textContent = EBENEN[e.nr][1] + (t.schema ? ' · vereinfacht eingezeichnet' : '');
   const o = ortFuer(e.id, t, ort?.def.id);
   $('#kOrt').hidden = !o; $('#kOrt').textContent = o ? `🔍 ${o.ort.name} einzeln ansehen` : '';
   $('#kOrt').onclick = () => oeffne(o.ort, o.s); $('#kKasten').hidden = true; // zeigt sich, wenn der Eintrag dazu feststeht
