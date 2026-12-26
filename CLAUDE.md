@@ -17,3 +17,9 @@
 - `build/verweise.mjs`: erzeugt `modelle/verweise.json` für Links von außen (`#s=paket/kennung`) und den Rückweg beim Antippen (`sagWeiter` in `src/app.js`), beides genutzt vom Baukasten.
 - `npm test`: Rauchtest im Browser, Teile laufen gleichzeitig; einzeln: `npm test -- Links`.
 - Lizenzangaben (LIZENZEN.md und im Menü der App) müssen erhalten bleiben.
+
+## Gehört zum Baukasten
+
+`HolgerBuick/baukasten` verbindet HumanMed, Lern-App, ChronoGlobe und Radio; Module sprechen nur mit ihm, nie miteinander. Architektur und Schnittstelle: dort `VERTRAG.md` (Regeln) und `UEBERGABE.md` (Gründe, Offenes); vor Änderungen am Zusammenspiel lesen.
+Von hier nutzt er `#s=paket/kennung` in der Adresse, die Meldung `gewaehlt` beim Antippen und `modelle/verweise.json`: nicht umbenennen, ohne dort mitzuändern.
+Ändert sich `modelle/verweise.json` (neue Teile, neue Modelle), danach im Baukasten `python3 inhalte/bau.py` und `python3 tests/bezuege.py`, sonst kennt er die neuen Teile nicht.
