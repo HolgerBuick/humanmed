@@ -20,7 +20,7 @@
 
 ## Gehört zum Baukasten
 Neue Teile oder Ansichten sind erst fertig, wenn dieser Lauf dort nichts mehr meldet.
-Der Knopf 🧱 oben rechts (Klasse `bk-knopf`) sieht in allen Apps gleich aus und verhält sich gleich: dort `VERTRAG.md`, „Gemeinsame Bedienung“. Nicht nur hier ändern.
+Alle Apps sind ein System (Zeichen, Knöpfe, Menü ⋯, „Als App installieren“, hell/dunkel): Sie sehen gleich aus und verhalten sich gleich, so auch der Lego-Knopf oben rechts (Klasse `bk-knopf`): dort `VERTRAG.md`, „Gemeinsame Bedienung“. Nicht nur hier ändern.
 
 `HolgerBuick/baukasten` verbindet HumanMed, Lern-App, ChronoGlobe und Radio; Module sprechen nur mit ihm, nie miteinander. Architektur und Schnittstelle: dort `VERTRAG.md` (Regeln) und `UEBERGABE.md` (Gründe, Offenes); vor Änderungen am Zusammenspiel lesen.
 Von hier nutzt er `#s=paket/kennung` in der Adresse, die Meldung `gewaehlt` beim Antippen und `modelle/verweise.json`: nicht umbenennen, ohne dort mitzuändern.
