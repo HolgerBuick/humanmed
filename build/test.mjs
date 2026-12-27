@@ -188,8 +188,8 @@ assert.deepEqual(await s.evaluate(async () => {
   return schlecht;
 }), []);
 // Wer im geöffneten Link neu startet, landet wieder dort; ohne Link beginnt alles wie immer
-await s.goto(url + '#s=skeletal-system/skull'); await s.reload(); await bereit(); assert.match(await s.locator('#kName').innerText(), /Schädel/); assert.match(await s.locator('#kKasten:visible').getAttribute('href'), /baukasten\/\?app=medizin#skeletal-system\/skull$/);
-await s.locator('#kNur').click(); await s.locator('#kZu').click(); assert(!await s.locator('#kKasten').isVisible());
+await s.goto(url + '#s=skeletal-system/skull'); await s.reload(); await bereit(); assert.match(await s.locator('#kName').innerText(), /Schädel/); assert.match(await s.locator('#kKasten:visible').getAttribute('href'), /baukasten\/\?apps=humanmed#skeletal-system\/skull$/);
+await s.locator('#kNur').click(); await s.locator('#kZu').click(); assert.equal(await s.locator('#kKasten:visible').getAttribute('href'), 'https://holgerbuick.github.io/baukasten/?apps=humanmed');
 await s.goto(url); await s.reload(); await bereit(); assert.equal(await s.locator('#karte').isVisible(), false); assert.equal(await an(), 'skelett');
 };
 teile.Eingebettet = async ({ s }) => {
@@ -240,7 +240,7 @@ for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await 
 await s.waitForTimeout(300); assert.equal((await mitte()).da, 'buehne', 'groß verdeckt');
 };
 teile.OhneNetz = async ({ s, kontext, bereit }) => {
-const namen = fs.readdirSync('modelle'), fehlt = () => s.evaluate(async namen => { const da = (await (await caches.open('humanmed-8')).keys()).map(k => k.url); return namen.filter(n => !da.some(u => u.endsWith('/modelle/' + n))); }, namen);
+const namen = fs.readdirSync('modelle'), fehlt = () => s.evaluate(async namen => { const da = (await (await caches.open('humanmed-9')).keys()).map(k => k.url); return namen.filter(n => !da.some(u => u.endsWith('/modelle/' + n))); }, namen);
 for (let i = 0; i < 60 && (await fehlt()).length; i++) await s.waitForTimeout(500);
 assert.deepEqual(await fehlt(), [], 'nicht für unterwegs gespeichert');
 await kontext.setOffline(true);

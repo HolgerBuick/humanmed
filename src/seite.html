@@ -47,7 +47,7 @@ footer > * { pointer-events:auto; }
 #durchsicht { max-height:34dvh; padding:10px 14px; }
 #bewegen, #ort { display:flex; flex-direction:column; gap:8px; padding:10px; max-height:none; }
 #laeufe, #gelenke, #oSzenen { margin:0; } #laeufe { max-height:42dvh; overflow-y:auto; } #orte .klein { margin:0; }
-#kKasten { display:inline-flex; align-items:center; min-height:42px; padding:0 14px; border:1px solid var(--akzent); border-radius:99px; background:var(--fl); text-decoration:none; color:inherit; } #kKasten[hidden] { display:none; }
+.bk-knopf { display:inline-flex; align-items:center; justify-content:center; flex:none; box-sizing:border-box; width:44px; height:44px; padding:0; border-radius:50%; font-size:20px; line-height:1; text-decoration:none; } .bk-knopf[hidden] { display:none; } .bk-knopf { border:1px solid var(--rand); background:var(--fl); color:inherit; }
 #laeufe button, #gelenke button, #oSzenen button { min-height:38px; padding:0 11px; font-size:14px; }
 #bewegen.zu #laeufe { display:none; }
 #hand { display:flex; flex-direction:column; gap:8px; }
@@ -90,9 +90,10 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 <header>
   <h1>Human<span>Med</span></h1>
   <div class="suchfeld">
-    <input id="suche" type="search" placeholder="Struktur suchen, z. B. Femur" autocomplete="off" aria-label="Struktur suchen">
+    <input id="suche" type="search" placeholder="Struktur suchen" autocomplete="off" aria-label="Struktur suchen">
     <ul id="funde"></ul>
   </div>
+  <a class="bk-knopf" id="kKasten" target="_blank" rel="noopener" aria-label="Im Baukasten öffnen" title="Im Baukasten öffnen" href="https://holgerbuick.github.io/baukasten/?apps=humanmed">🧱</a>
   <button type="button" data-blatt="menue" aria-expanded="false" aria-label="Menü">⋯</button>
 </header>
 <div class="blicke">
@@ -108,7 +109,7 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 <footer>
   <section id="karte" hidden aria-live="polite">
     <h2 id="kName"></h2><p id="kLatein" lang="la"></p><p id="kEnglisch" lang="en"></p><p id="kSystem"></p>
-    <div class="reihe"><button type="button" id="kOrt" hidden></button><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><a id="kKasten" target="_blank" rel="noopener" hidden>🧱 Im Baukasten öffnen</a><button type="button" id="kZu">Schließen</button></div>
+    <div class="reihe"><button type="button" id="kOrt" hidden></button><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><button type="button" id="kZu">Schließen</button></div>
   </section>
   <section class="blatt" id="bewegen" hidden aria-label="Bewegen">
     <div class="kopfzeile" id="wahl" hidden><b id="laufName"></b><button type="button" id="ruhe" hidden>⟲ Zurück</button><button type="button" id="andere">Andere</button></div>

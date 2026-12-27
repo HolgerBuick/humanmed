@@ -293,7 +293,7 @@ function waehle(e, nr, gruppe = [{ e, nr }], name) {
   for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
   gewaehlt = e ? gruppe : null; durchblick.value = 0;
   $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#durchsicht').hidden;
-  if (!e) return;
+  if (!e) return imKasten(); // nichts gewählt: der Knopf oben führt zum ganzen Körper
   for (const x of gruppe) setze(x.e, x.nr, 1, true);
   const t = e.teile[nr], gleich = gruppe.every(x => x.e.teile[x.nr].en === t.en), h = name && !gleich ? name : titel(t);
   $('#kName').textContent = h + (gruppe.length === 1 && seite(t) ? ` (${seite(t)})` : '');
@@ -302,7 +302,7 @@ function waehle(e, nr, gruppe = [{ e, nr }], name) {
   $('#kSystem').textContent = EBENEN[e.nr][1] + (t.schema ? ' · vereinfacht eingezeichnet' : '');
   const o = ortFuer(e.id, t, ort?.def.id);
   $('#kOrt').hidden = !o; $('#kOrt').textContent = o ? `🔍 ${o.ort.name} einzeln ansehen` : '';
-  $('#kOrt').onclick = () => oeffne(o.ort, o.s); $('#kKasten').hidden = true; // zeigt sich, wenn der Eintrag dazu feststeht
+  $('#kOrt').onclick = () => oeffne(o.ort, o.s); imKasten(); // der Eintrag dazu kommt nach, wenn er feststeht
 }
 const kennungen = liste => liste.map(x => kennung(x.e, x.nr));
 $('#kZu').onclick = () => waehle(null);
@@ -622,8 +622,9 @@ function vonHinten(teile) {
 // Rückweg: Steckt HumanMed in einer anderen Seite (Baukasten), erfährt sie, welcher Eintrag zum angetippten Teil gehört.
 const DRIN = parent !== window, anSeite = (method, params = {}) => { if (DRIN) parent.postMessage({ jsonrpc:'2.0', method, params }, '*'); };
 let rueck; // Kennung des Teils → Eintrag
-// Allein führt der Knopf auf der Karte mit diesem Eintrag in den Baukasten, neben die Texte der Lern-App.
-const imKasten = key => { $('#kKasten').hidden = DRIN || !key; $('#kKasten').href = 'https://holgerbuick.github.io/baukasten/?app=medizin#' + key; };
+// Allein führt der Knopf oben in den Baukasten, mit dem gewählten Eintrag (dort VERTRAG.md, „Gemeinsame Bedienung“).
+const imKasten = key => { $('#kKasten').hidden = DRIN; $('#kKasten').href = 'https://holgerbuick.github.io/baukasten/?apps=humanmed' + (key ? '#' + key : ''); };
+imKasten();
 async function sagWeiter(e, nr) {
   const n = ++sprung;
   try { verweise ??= json('verweise.json'); rueck ??= new Map(Object.entries(await verweise).flatMap(([key, [, wo, eigene = wo]]) => Object.entries(eigene).flatMap(([id, l]) => l.map(x => [id + x, key])))); }
