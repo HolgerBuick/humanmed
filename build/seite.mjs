@@ -8,4 +8,5 @@ const setze = skript => html.replace('<!--SKRIPT-->', () => skript);
 fs.writeFileSync('index.html', setze(`<script type="module">${code}</script>`));
 const daten = Object.fromEntries(fs.readdirSync('modelle').map(f => [f, fs.readFileSync('modelle/' + f).toString('base64')]));
 fs.writeFileSync('humanmed.html', setze(`<script>window.HUMANMED_DATEN=${JSON.stringify(daten)}</script><script type="module">${code}</script>`)
-  .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, ''));
+  .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, '')
+  .replace('<script src="aussehen.js"></script>', () => `<script>${fs.readFileSync('aussehen.js', 'utf8')}</script>`));
