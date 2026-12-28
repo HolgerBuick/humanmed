@@ -109,16 +109,16 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   <button type="button" data-blick="1,0,0">Seite</button>
   <button type="button" id="vollbild" aria-label="Vollbild ohne Knöpfe">Vollbild</button>
 </div>
-<div class="links"><button type="button" id="zurueck">← Ganzer Mensch</button><button type="button" id="alles" hidden>Alles wieder zeigen</button></div>
-<button type="button" id="vollbildZu" aria-label="Vollbild beenden">✕</button>
+<div class="links"><button type="button" id="zurueck" data-hb-zurueck="#zurueck">← Ganzer Mensch</button><button type="button" id="alles" data-hb-zurueck="#alles" hidden>Alles wieder zeigen</button></div>
+<button type="button" id="vollbildZu" data-hb-zurueck="#vollbildZu" aria-label="Vollbild beenden">✕</button>
 <div id="laden">Körper wird geladen …</div>
 <div id="meldung" role="status"></div>
 <footer>
-  <section id="karte" hidden aria-live="polite">
+  <section id="karte" data-hb-zurueck="#kZu" hidden aria-live="polite">
     <h2 id="kName"></h2><p id="kLatein" lang="la"></p><p id="kEnglisch" lang="en"></p><p id="kSystem"></p>
     <div class="reihe"><button type="button" id="kOrt" hidden></button><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><button type="button" id="kZu">Schließen</button></div>
   </section>
-  <section class="blatt" id="bewegen" hidden aria-label="Bewegen">
+  <section class="blatt" id="bewegen" hidden data-hb-zurueck='.leiste [data-blatt="bewegen"]' aria-label="Bewegen">
     <div class="kopfzeile" id="wahl" hidden><b id="laufName"></b><button type="button" id="ruhe" hidden>⟲ Zurück</button><button type="button" id="andere">Andere</button></div>
     <div class="reihe" id="laeufe"><button type="button" id="selbst" aria-pressed="false">✋ Selbst bewegen</button></div>
     <div class="zeile" id="spieler" hidden><button type="button" class="rund" id="halt" aria-label="Anhalten">⏸</button><input type="range" id="stand" min="0" max="1000" value="0" aria-label="Stelle in der Bewegung"><button type="button" class="rund" id="tempo" aria-label="Tempo: normal">1×</button></div>
@@ -127,8 +127,8 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
       <div class="zeile"><input type="range" id="regler" aria-label="Gelenk bewegen"><button type="button" id="wer">Beide</button></div>
     </div>
   </section>
-  <section class="blatt" id="orte" hidden aria-label="Einzelne Körperteile"></section>
-  <section class="blatt" id="durchsicht" hidden>
+  <section class="blatt" id="orte" hidden data-hb-zurueck='.leiste [data-blatt="orte"]' aria-label="Einzelne Körperteile"></section>
+  <section class="blatt" id="durchsicht" hidden data-hb-zurueck='.leiste [data-blatt="durchsicht"]'>
     <p class="klein" style="margin:0 0 6px">Deckkraft: nach links wird die Ebene durchsichtig.</p>
     <div id="deckregler"></div>
   </section>
