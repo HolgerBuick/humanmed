@@ -22,6 +22,6 @@
 Neue Teile oder Ansichten sind erst fertig, wenn dieser Lauf dort nichts mehr meldet.
 Alle Apps sind ein System (Zeichen, Knöpfe, Menü ⋯, „Als App installieren“, hell/dunkel): Sie sehen gleich aus und verhalten sich gleich, so auch der Lego-Knopf oben rechts (Klasse `bk-knopf`): dort `VERTRAG.md`, „Gemeinsame Bedienung“. Nicht nur hier ändern.
 
-`HolgerBuick/baukasten` verbindet HumanMed, Lern-App, ChronoGlobe und Radio; Module sprechen nur mit ihm, nie miteinander. Architektur und Schnittstelle: dort `VERTRAG.md` (Regeln) und `UEBERGABE.md` (Gründe, Offenes); vor Änderungen am Zusammenspiel lesen.
+`HolgerBuick/baukasten` verbindet die Apps (welche: dort `katalog.json`); Module sprechen nur mit ihm, nie miteinander. Architektur und Schnittstelle: dort `VERTRAG.md` (Regeln) und `UEBERGABE.md` (Gründe, Offenes); vor Änderungen am Zusammenspiel lesen.
 Von hier nutzt er `#s=paket/kennung` in der Adresse, die Meldung `gewaehlt` beim Antippen und `modelle/verweise.json`: nicht umbenennen, ohne dort mitzuändern.
 Ändert sich `modelle/verweise.json` (neue Teile, neue Modelle), danach im Baukasten `python3 inhalte/bau.py` und `python3 tests/bezuege.py`, sonst kennt er die neuen Teile nicht.
