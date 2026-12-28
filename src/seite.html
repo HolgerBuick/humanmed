@@ -95,13 +95,13 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
 <body>
 <canvas id="buehne" aria-label="3D-Modell des menschlichen Körpers. Ziehen dreht, zwei Finger vergrößern und verschieben, Antippen benennt."></canvas>
 <header>
-  <h1>Human<span>Med</span></h1>
+  <h1 class="hb-name">Human<span>Med</span></h1>
   <div class="suchfeld">
     <input id="suche" type="search" placeholder="Struktur suchen" autocomplete="off" aria-label="Struktur suchen">
     <ul id="funde"></ul>
   </div>
   <a class="bk-knopf" id="kKasten" target="_blank" rel="noopener" aria-label="Im Baukasten öffnen" title="Im Baukasten öffnen" href="https://holgerbuick.github.io/baukasten/?apps=humanmed"><svg viewBox="0 0 512 512" aria-hidden="true" style="width:28px;height:28px;flex:none;stroke:none"><rect width="512" height="512" rx="112" fill="#1f5fbf"/><path fill="#ffc93c" d="M142 116h78v38h72v-38h78v38h36v116H106V154h36z"/><path fill="#fff" d="M106 270h150v116H106z"/><path fill="#c8302b" d="M256 270h150v116H256z"/></svg></a>
-  <button type="button" data-blatt="menue" aria-expanded="false" aria-label="Menü">⋯</button>
+  <button type="button" class="hb-rund hb-mehr" data-blatt="menue" aria-expanded="false" aria-label="Menü">⋯</button>
 </header>
 <div class="blicke">
   <button type="button" data-blick="0,0,1">Vorn</button>
