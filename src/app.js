@@ -656,7 +656,7 @@ $('#vollbildZu').onclick = () => bildAllein(false);
 addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) bildAllein(false); });
 addEventListener('keydown', ev => { if (ev.key === 'Escape') bildAllein(false); });
 
-// ---------- Menü: installieren, herunterladen, teilen ----------
+// ---------- Ohne Netz (Installieren, Herunterladen und Teilen macht menue.js) ----------
 document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   const blatt = $('#' + b.dataset.blatt), auf = blatt.hidden;
   schliesseBlaetter(); if (auf && blatt.id === 'bewegen') verlasse();
@@ -666,21 +666,7 @@ document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   if (auf && blatt.id === 'bewegen') zeigeLaeufe();
   einpassen();
 });
-const ADRESSE = 'https://holgerbuick.github.io/humanmed/';
-$('#teilen').onclick = async () => {
-  try {
-    if (navigator.share) await navigator.share({ title:'HumanMed', text:'Der menschliche Körper in 3D', url:ADRESSE });
-    else { await navigator.clipboard.writeText(ADRESSE); melde('Link kopiert'); }
-  } catch (f) { if (f.name !== 'AbortError') melde(ADRESSE, 8000); }
-};
-let angebot;
-addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); angebot = ev; });
-$('#installieren').onclick = async () => {
-  if (angebot) { angebot.prompt(); await angebot.userChoice; angebot = null; }
-  else melde(/iphone|ipad/i.test(navigator.userAgent) ? 'Unten auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.' : 'Im Menü des Browsers „App installieren“ wählen.', 6000);
-};
-if (EINGEBETTET) { $('#installieren').hidden = true; $('#datei').hidden = true; }
-else if ('serviceWorker' in navigator) {
+if (!EINGEBETTET && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {

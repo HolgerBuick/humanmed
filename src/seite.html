@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1320">
 <script src="aussehen.js"></script>
+<script src="menue.js"></script>
 <meta name="description" content="HumanMed: der menschliche Körper in 3D. Skelett, Muskeln, Kreislauf, Nerven und Organe ansehen, antippen und bewegen.">
 <title>HumanMed · Der Körper in 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -133,8 +134,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   </section>
   <section class="blatt" id="menue" hidden>
     <h2>HumanMed</h2>
-    <div class="reihe"><button type="button" id="installieren">Als App installieren</button><a class="knopf" id="datei" href="humanmed.html" download="HumanMed.html">Als Datei herunterladen (15 MB)</a><button type="button" id="teilen">Teilen</button></div>
-    <div class="aussehen" role="group" aria-label="Hell oder dunkel"><button type="button" data-aussehen="dunkel">Dunkel</button><button type="button" data-aussehen="hell">Hell</button><button type="button" data-aussehen="auto">Wie Handy</button></div>
+    <hb-menue name="HumanMed" adresse="https://holgerbuick.github.io/humanmed/" datei="humanmed.html" datei-zusatz="(15 MB)"></hb-menue>
     <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen, Doppeltippen öffnet den Körperteil einzeln. „Vollbild“ blendet alle Knöpfe aus, ✕ oben rechts holt sie zurück.</p>
     <p class="klein">Lymphknoten sind in Wirklichkeit nur wenige Millimeter groß. Hier sind sie vergrößert und schimmern durch Knochen und Muskeln. Die Lymphgefäße sind vereinfacht von Hand eingezeichnet: Sie zeigen den Weg der Lymphe, nicht die genaue Lage oder Zahl der Gefäße.</p>
     <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
