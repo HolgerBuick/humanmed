@@ -1,10 +1,10 @@
-// Welche Teile des 3D-Modells gehören zu welchem Eintrag der Lern-App (colab-knowledge-graph)?
+// Welche Teile des 3D-Modells gehören zu welchem Eintrag im gemeinsamen Regal (colab-knowledge-graph, buecher/)?
 // Damit findet ein Link wie #s=skeletal-system/femur das richtige Teil.
-// npm run verweise -- [Ordner der Lern-App]  →  modelle/verweise.json: { Eintrag: [deutscher Name, { Ebene: [Nummern der Teile] }, eigene] }
+// npm run verweise -- [Ordner des Regals]  →  modelle/verweise.json: { Eintrag: [deutscher Name, { Ebene: [Nummern der Teile] }, eigene] }
 // eigene: beim Antippen führen diese Teile zu diesem Eintrag; fehlt, wenn es genau die Teile davor sind. Jedes Teil steht nur einmal.
 // Nach neuen Modellen oder neuen Einträgen erneut ausführen.
 import { readFileSync, writeFileSync } from 'node:fs';
-const APP = process.argv[2] || '../colab-knowledge-graph/learning-app';
+const REGAL = process.argv[2] || '../colab-knowledge-graph/buecher';
 const lies = p => JSON.parse(readFileSync(p));
 // je Ebene: in welchen Datensätzen zuerst gesucht wird
 const SUCHE = {
@@ -20,11 +20,11 @@ const norm = s => s.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9 ]+/
   .replace(/\b(vertebrae)\b/g, 'vertebra').replace(/\b(ribs)\b/g, 'rib').replace(/\s+/g, ' ').trim();
 const daten = {};
 for (const d of new Set(Object.values(SUCHE).flat())) {
-  const en = lies(`${APP}/datasets/${d}.json`).nodes, index = new Map(), genau = new Map();
+  const en = lies(`${REGAL}/${d}.json`).nodes, index = new Map(), genau = new Map();
   for (const n of en) { index.set(norm(n.name), n.id); genau.set(n.name.toLowerCase(), n.id); }
   for (const n of en) for (const s of n.synonyms || []) if (!index.has(norm(s))) index.set(norm(s), n.id);
   // genau: „Left …“ und „Right …“ sind manchmal zwei Einträge
-  daten[d] = { finde:name => genau.get(name.toLowerCase()) ?? index.get(norm(name)), de:new Map(lies(`${APP}/datasets/de/${d}.json`).nodes.map(n => [n.id, n])) };
+  daten[d] = { finde:name => genau.get(name.toLowerCase()) ?? index.get(norm(name)), de:new Map(lies(`${REGAL}/de/${d}.json`).nodes.map(n => [n.id, n])) };
 }
 // Ohne eigenen Eintrag: „gehört zu“ der übergeordneten Struktur. [Muster auf den Namen, Name in der Lern-App]
 const ORDINAL = '(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)';
