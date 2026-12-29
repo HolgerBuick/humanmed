@@ -42,7 +42,7 @@ for (const e of ['muskeln','kreislauf','nerven','organe','lymphe','baender','hau
   await s.waitForFunction(id => humanmed.ebenen[id].mesh?.visible, e, { timeout:120000 });
   await s.click(`[data-ebene="${e}"]`);
 }
-await s.fill('#suche', 'femur'); await s.locator('#funde button').first().click();
+await s.click('.hb-lupe'); await s.fill('.hb-suchblatt input', 'femur'); await s.locator('.hb-fund').first().click();
 assert.match(await s.locator('#kName').innerText(), /Oberschenkelknochen/);
 await s.click('#kZu'); await s.click('[data-blick="0,0,1"]'); await s.waitForTimeout(1500);
 let getroffen = false;
@@ -85,7 +85,7 @@ await s.click('#kNur'); await s.click('#alles'); await s.click('#kZu').catch(() 
 await s.locator('#oAus').fill('80'); await s.waitForTimeout(900); await tippe(); await s.click('#zurueck');
 assert.equal(await an(), vorher, 'Ebenen nach der Einzelansicht'); assert.equal(await s.evaluate(() => humanmed.ort), null);
 // Karte: vom Teil zur Einzelansicht
-await s.fill('#suche', 'Hippocampus'); await s.locator('#funde button').first().click(); await s.click('#kOrt');
+await s.click('.hb-lupe'); await s.fill('.hb-suchblatt input', 'Hippocampus'); await s.locator('.hb-fund').first().click(); await s.click('#kOrt');
 await s.waitForFunction(() => humanmed.ort?.def.id === 'kopf' && humanmed.ort.rahmen); await s.click('#zurueck');
 // Doppeltippen auf den Kopf
 await s.evaluate(() => humanmed.blick([0,0,1])); await s.waitForTimeout(1500);
@@ -231,7 +231,7 @@ await f.waitForFunction(() => humanmed.gewaehlt?.length === 2); await s.waitForT
 // Jedes Teil führt höchstens zu einem Eintrag
 const schon = new Set(); for (const [key, [, wo, eigene = wo]] of Object.entries(JSON.parse(fs.readFileSync('modelle/verweise.json')))) for (const [id, l] of Object.entries(eigene)) for (const nr of l) { assert.ok(!schon.has(id + nr), key); schon.add(id + nr); }
 assert.ok(schon.size > 2400);
-await s.waitForFunction(() => { const w = weg.at(-1); return w && (w.fehler || w.fertig === w.gesamt); }); assert.deepEqual(await s.evaluate(() => weg.at(-1)), { fertig:11, gesamt:11 });
+await s.waitForFunction(() => { const w = weg.at(-1); return w && (w.fehler || w.fertig === w.gesamt); }); assert.deepEqual(await s.evaluate(() => weg.at(-1)), { fertig:12, gesamt:12 });
 await s.setViewportSize({ width:760, height:780 }); await s.evaluate(() => { document.querySelector('iframe').style.width = '760px'; }); await s.waitForTimeout(300);
 assert.equal((await mitte()).da, 'buehne', 'quer verdeckt');
 await s.evaluate(() => { document.querySelector('iframe').style.cssText = 'border:0;width:390px;height:640px'; });

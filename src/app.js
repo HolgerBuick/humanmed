@@ -362,27 +362,17 @@ addEventListener('pointerup', ev => {
   start = null;
 });
 
-// ---------- Suche ----------
+// ---------- Suche (Lupe oben: menue.js, im Baukasten fragt dessen Suchfeld dasselbe) ----------
+// Jeder Eintrag des gemeinsamen Regals steht einmal da, unter allen Namen aus den Büchern; dazu die Teile, die nur das Modell kennt, links und rechts einzeln.
+const fundName = x => titel(x.t) + (seite(x.t) ? ' · ' + seite(x.t) : ''), ebeneName = id => EBENEN.find(e => e[0] === id)[1];
 let register;
-const falte = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-async function finde(text, anzahl) {
-  register ??= json('namen.json').then(n => Object.entries(n).flatMap(([id, l]) => l.map(([en, la, s], nr) => {
-    const t = { en, la, s }; return { id, nr, t, text:falte(`${DE[en.toLowerCase()] || ''} ${la} ${en} ${seite(t)}`) };
-  })));
-  const liste = await register, worte = falte(text).split(/\s+/).filter(Boolean);
-  return worte.join('').length < 2 ? [] : liste.filter(x => worte.every(w => x.text.includes(w)))
-    .sort((a, b) => titel(a.t).length - titel(b.t).length).slice(0, anzahl);
-}
-const fundName = x => titel(x.t) + (seite(x.t) ? ' · ' + seite(x.t) : ''), ebeneName = x => EBENEN.find(e => e[0] === x.id)[1];
-$('#suche').oninput = async () => {
-  const text = $('#suche').value, funde = await finde(text, 30); if (text !== $('#suche').value) return;
-  $('#funde').innerHTML = funde.map(x => `<li><button type="button" data-id="${x.id}" data-nr="${x.nr}"><b>${fundName(x)}</b><small>${x.t.en} · ${ebeneName(x)}</small></button></li>`).join('')
-    || (falte(text).replace(/\s/g, '').length < 2 ? '' : '<li class="leer">Nichts gefunden</li>');
-};
-$('#funde').onclick = ev => {
-  const b = ev.target.closest('button'); if (!b) return;
-  $('#funde').innerHTML = ''; $('#suche').value = ''; $('#suche').blur(); return nimmFund(b.dataset.id, b.dataset.nr);
-};
+const ladeRegister = () => register ??= Promise.all([json('namen.json'), json('suchworte.json'), verweise ??= json('verweise.json')]).then(([namen, { worte, ohne }, liste]) => hbRegister([
+  ...Object.entries(worte).map(([key, andere]) => ({ key, name:liste[key][0], ebene:Object.keys(liste[key][1])[0], namen:[liste[key][0], ...andere] })),
+  ...Object.entries(namen).flatMap(([id, l]) => { const weg = new Set(ohne[id]); return l.flatMap(([en, la, s], nr) => { if (weg.has(nr)) return []; const x = { id, nr, t:{ en, la, s } }; return { ...x, name:fundName(x), ebene:id, namen:[fundName(x), la, en] }; }); }),
+], x => x.namen)).catch(f => { register = verweise = null; throw f; });
+window.hbSuche = async text => (await ladeRegister())(text).map(({ ding:x, guete, auch }) => ({ name:x.name, text:ebeneName(x.ebene), id:x.key, guete, auch,
+  tu:async () => { if (!x.key) return nimmFund(x.id, x.nr); const n = sprung + 1; await zeigeEintrag(x.key); if (n === sprung) sagKey(x.key); } }));
+window.hbSuche.alles = true;
 async function nimmFund(id, nr) {
   await zeige(id, true);
   const e = ebenen[id]; if (!e.mesh) return;
@@ -390,9 +380,6 @@ async function nimmFund(id, nr) {
   weg.delete(kennung(e, +nr)); if (!nur?.has(kennung(e, +nr))) nur = null;
   filtereAlle(); waehle(e, +nr); heran(gewaehlt); sagWeiter(e, +nr);
 }
-// Im Baukasten gibt es nur dessen Suchfeld, es fragt hier mit (menue.js). Teile mit Text nennen ihren Eintrag, dann öffnen ihn alle Apps.
-window.hbSuche = async text => { const r = await eintraege(); return (await finde(text, 20)).map(x => ({ name:fundName(x), text:ebeneName(x), id:r.get(x.id + x.nr), tu:() => nimmFund(x.id, x.nr) })); };
-
 // ---------- Einzelansichten ----------
 $('#orte').innerHTML = '<p class="klein">Ein Körperteil allein ansehen. Schneller geht es mit Doppeltippen auf den Körper.</p><div class="reihe">'
   + ORTE.map(o => `<button type="button" data-ort="${o.id}">${o.kurz}</button>`).join('') + '</div>';
@@ -583,15 +570,18 @@ renderer.setAnimationLoop(zeit => {
 // #s=skeletal-system/femur zeigt das Teil zu einem Eintrag der Lern-App (modelle/verweise.json aus build/verweise.mjs)
 let verweise, sprung = 0;
 async function vonLink(ev) {
-  const roh = location.hash.match(/^#s=(.+)$/)?.[1], n = ++sprung;
+  const roh = location.hash.match(/^#s=(.+)$/)?.[1];
   if (!roh) { // ein leeres # zeigt wieder den Anfang: das ganze Skelett, nichts gewählt
-    if (!ev) return;
+    const n = ++sprung; if (!ev) return;
     waehle(null); verlasse(); modus(null); schliesseBlaetter(); groesse(); weg.clear(); nur = null; filtereAlle();
     await Promise.all(EBENEN.map(([id]) => zeige(id, id === 'skelett')));
     return n === sprung ? blick() : undefined;
   }
   let key = roh; try { key = decodeURIComponent(roh); } catch {}
-  let liste; try { liste = await (verweise ??= json('verweise.json')); }
+  return zeigeEintrag(key);
+}
+async function zeigeEintrag(key) {
+  const n = ++sprung; let liste; try { liste = await (verweise ??= json('verweise.json')); }
   catch (f) { console.error(f); verweise = null; return melde('Konnte nicht laden. Besteht eine Verbindung?', 5000); }
   if (n !== sprung) return;
   waehle(null);
@@ -643,6 +633,10 @@ async function sagWeiter(e, nr) {
   const key = rueck.get(kennung(e, nr));
   if (!DRIN) return imKasten(key);
   if (!key) return melde('Dazu gibt es noch keinen Text.');
+  sagKey(key);
+}
+function sagKey(key) {
+  if (!DRIN) return;
   history.replaceState(null, '', '#s=' + key); // sonst bliebe ein späterer Link auf das vorige Teil ohne Wirkung
   anSeite('gewaehlt', { id:key });
 }
@@ -680,7 +674,7 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {
-    const alle = [...EBENEN.map(([id]) => id + '.bin'), 'namen.json', 'verweise.json', 'bewegungen.bin'].map(f => 'modelle/' + f);
+    const alle = [...EBENEN.map(([id]) => id + '.bin'), 'namen.json', 'verweise.json', 'suchworte.json', 'bewegungen.bin'].map(f => 'modelle/' + f);
     // die umgebende Seite erfährt, wie viel schon wirklich im Speicher liegt
     for (const [i, f] of alle.entries()) {
       await fetch(f, FRISCH).then(a => a.arrayBuffer()).catch(() => {});

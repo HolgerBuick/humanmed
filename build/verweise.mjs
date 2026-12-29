@@ -3,7 +3,9 @@
 // npm run verweise -- [Ordner des Regals]  →  modelle/verweise.json: { Eintrag: [deutscher Name, { Ebene: [Nummern der Teile] }, eigene] }
 // eigene: beim Antippen führen diese Teile zu diesem Eintrag; fehlt, wenn es genau die Teile davor sind. Jedes Teil steht nur einmal.
 // Nach neuen Modellen oder neuen Einträgen erneut ausführen.
+// Dazu modelle/suchworte.json für die Suche: { worte: { Eintrag: [andere Namen] }, ohne: { Ebene: [Teile, die nicht einzeln zu finden sind] } }
 import { readFileSync, writeFileSync } from 'node:fs';
+import { DE } from '../src/deutsch.js';
 const REGAL = process.argv[2] || '../colab-knowledge-graph/buecher';
 const lies = p => JSON.parse(readFileSync(p));
 // je Ebene: in welchen Datensätzen zuerst gesucht wird
@@ -24,7 +26,7 @@ for (const d of new Set(Object.values(SUCHE).flat())) {
   for (const n of en) { index.set(norm(n.name), n.id); genau.set(n.name.toLowerCase(), n.id); }
   for (const n of en) for (const s of n.synonyms || []) if (!index.has(norm(s))) index.set(norm(s), n.id);
   // genau: „Left …“ und „Right …“ sind manchmal zwei Einträge
-  daten[d] = { finde:name => genau.get(name.toLowerCase()) ?? index.get(norm(name)), de:new Map(lies(`${REGAL}/de/${d}.json`).nodes.map(n => [n.id, n])) };
+  daten[d] = { finde:name => genau.get(name.toLowerCase()) ?? index.get(norm(name)), de:new Map(lies(`${REGAL}/de/${d}.json`).nodes.map(n => [n.id, n])), en:new Map(en.map(n => [n.id, n])) };
 }
 // Ohne eigenen Eintrag: „gehört zu“ der übergeordneten Struktur. [Muster auf den Namen, Name in der Lern-App]
 const ORDINAL = '(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)';
@@ -166,6 +168,14 @@ const fertig = Object.fromEntries(Object.keys(alles).sort().map(key => { const [
   const gleich = Object.keys(tippen).length === Object.keys(alles[key]).length && Object.entries(alles[key]).every(([ebene, l]) => String(tippen[ebene]) === String(l));
   return [key, [daten[d].de.get(id).name, alles[key], ...gleich ? [] : [tippen]]]; }));
 writeFileSync('modelle/verweise.json', JSON.stringify(fertig));
+// Die anderen Namen stehen in den Büchern (englisch, deutsche und englische weitere); dazu, wie das eigene Teil im Modell heißt
+const namen = lies('modelle/namen.json'), ohne = {};
+const worte = Object.fromEntries(Object.keys(fertig).map(key => { const [d, id] = key.split('/'), de = daten[d].de.get(id), en = daten[d].en.get(id);
+  const modell = Object.entries(eigen[key] ?? {}).flatMap(([ebene, l]) => { (ohne[ebene] ??= []).push(...l); return l.flatMap(nr => { const [e, la] = namen[ebene][nr]; return [DE[e.toLowerCase()], la, e]; }); });
+  return [key, [...new Set([en.name, ...de.synonyms ?? [], ...en.synonyms ?? [], ...modell])].filter(n => n && n !== de.name)]; }));
+for (const [ebene, l] of Object.entries(namen)) l.forEach((teil, nr) => { if (hilfe(teil)) (ohne[ebene] ??= []).push(nr); });
+for (const l of Object.values(ohne)) l.sort((a, b) => a - b);
+writeFileSync('modelle/suchworte.json', JSON.stringify({ worte, ohne }));
 console.log(Object.keys(fertig).length, 'Einträge der Lern-App haben etwas im 3D-Modell, davon', Object.keys(eigen).length, 'ein eigenes Teil');
 if (unbekannt.size) console.log('Ziele nicht gefunden:', [...unbekannt].join(' | '));
 if (process.env.ZEIGE) console.log('Hilfslinien:', [...new Set(uebrig)].join(' | '));
