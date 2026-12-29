@@ -365,26 +365,33 @@ addEventListener('pointerup', ev => {
 // ---------- Suche ----------
 let register;
 const falte = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-$('#suche').oninput = async () => {
+async function finde(text, anzahl) {
   register ??= json('namen.json').then(n => Object.entries(n).flatMap(([id, l]) => l.map(([en, la, s], nr) => {
     const t = { en, la, s }; return { id, nr, t, text:falte(`${DE[en.toLowerCase()] || ''} ${la} ${en} ${seite(t)}`) };
   })));
-  const liste = await register, worte = falte($('#suche').value).split(/\s+/).filter(Boolean);
-  const funde = worte.join('').length < 2 ? [] : liste.filter(x => worte.every(w => x.text.includes(w)))
-    .sort((a, b) => titel(a.t).length - titel(b.t).length).slice(0, 30);
-  $('#funde').innerHTML = funde.map(x => `<li><button type="button" data-id="${x.id}" data-nr="${x.nr}"><b>${titel(x.t)}${seite(x.t) ? ' · ' + seite(x.t) : ''}</b><small>${x.t.en} · ${EBENEN.find(e => e[0] === x.id)[1]}</small></button></li>`).join('')
-    || (worte.join('').length < 2 ? '' : '<li class="leer">Nichts gefunden</li>');
+  const liste = await register, worte = falte(text).split(/\s+/).filter(Boolean);
+  return worte.join('').length < 2 ? [] : liste.filter(x => worte.every(w => x.text.includes(w)))
+    .sort((a, b) => titel(a.t).length - titel(b.t).length).slice(0, anzahl);
+}
+const fundName = x => titel(x.t) + (seite(x.t) ? ' · ' + seite(x.t) : ''), ebeneName = x => EBENEN.find(e => e[0] === x.id)[1];
+$('#suche').oninput = async () => {
+  const text = $('#suche').value, funde = await finde(text, 30); if (text !== $('#suche').value) return;
+  $('#funde').innerHTML = funde.map(x => `<li><button type="button" data-id="${x.id}" data-nr="${x.nr}"><b>${fundName(x)}</b><small>${x.t.en} · ${ebeneName(x)}</small></button></li>`).join('')
+    || (falte(text).replace(/\s/g, '').length < 2 ? '' : '<li class="leer">Nichts gefunden</li>');
 };
-$('#funde').onclick = async ev => {
+$('#funde').onclick = ev => {
   const b = ev.target.closest('button'); if (!b) return;
-  const { id, nr } = b.dataset;
-  $('#funde').innerHTML = ''; $('#suche').value = ''; $('#suche').blur();
+  $('#funde').innerHTML = ''; $('#suche').value = ''; $('#suche').blur(); return nimmFund(b.dataset.id, b.dataset.nr);
+};
+async function nimmFund(id, nr) {
   await zeige(id, true);
   const e = ebenen[id]; if (!e.mesh) return;
   if (ort && !gehoert(ort.def, ort.s, ort.szene, id, e.teile[nr])) { verlasse(); await zeige(id, true); }
   weg.delete(kennung(e, +nr)); if (!nur?.has(kennung(e, +nr))) nur = null;
   filtereAlle(); waehle(e, +nr); heran(gewaehlt); sagWeiter(e, +nr);
-};
+}
+// Im Baukasten gibt es nur dessen Suchfeld, es fragt hier mit (menue.js). Teile mit Text nennen ihren Eintrag, dann öffnen ihn alle Apps.
+window.hbSuche = async text => { const r = await eintraege(); return (await finde(text, 20)).map(x => ({ name:fundName(x), text:ebeneName(x), id:r.get(x.id + x.nr), tu:() => nimmFund(x.id, x.nr) })); };
 
 // ---------- Einzelansichten ----------
 $('#orte').innerHTML = '<p class="klein">Ein Körperteil allein ansehen. Schneller geht es mit Doppeltippen auf den Körper.</p><div class="reihe">'
@@ -625,10 +632,13 @@ let rueck; // Kennung des Teils → Eintrag
 // Allein führt der Knopf oben in den Baukasten, mit dem gewählten Eintrag (dort VERTRAG.md, „Gemeinsame Bedienung“).
 const imKasten = key => { $('#kKasten').hidden = DRIN; $('#kKasten').href = 'https://holgerbuick.github.io/baukasten/?apps=humanmed' + (key ? '#' + key : ''); };
 imKasten();
+async function eintraege() {
+  try { verweise ??= json('verweise.json'); return rueck ??= new Map(Object.entries(await verweise).flatMap(([key, [, wo, eigene = wo]]) => Object.entries(eigene).flatMap(([id, l]) => l.map(x => [id + x, key])))); }
+  catch (f) { console.error(f); verweise = null; return new Map(); }
+}
 async function sagWeiter(e, nr) {
   const n = ++sprung;
-  try { verweise ??= json('verweise.json'); rueck ??= new Map(Object.entries(await verweise).flatMap(([key, [, wo, eigene = wo]]) => Object.entries(eigene).flatMap(([id, l]) => l.map(x => [id + x, key])))); }
-  catch (f) { console.error(f); verweise = null; return; }
+  await eintraege(); if (!rueck) return;
   if (n !== sprung) return; // inzwischen etwas anderes
   const key = rueck.get(kennung(e, nr));
   if (!DRIN) return imKasten(key);

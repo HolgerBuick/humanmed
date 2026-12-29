@@ -22,7 +22,7 @@ button, input { font:inherit; color:inherit; }
 button { cursor:pointer; min-height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; background:var(--fl); }
 button[aria-pressed="true"] { border-color:var(--akzent); background:#17424a; }
 :focus-visible { outline:3px solid var(--akzent); outline-offset:2px; }
-header { position:fixed; top:0; left:0; right:0; display:flex; gap:8px; align-items:center; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; }
+header { position:fixed; top:0; left:0; right:0; display:flex; gap:8px; justify-content:flex-end; align-items:center; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; }
 h1 { margin:0; font-size:18px; letter-spacing:-.01em; } h1 span { color:var(--akzent); }
 .suchfeld { flex:1; min-width:0; max-width:420px; margin-left:auto; position:relative; }
 #suche { width:100%; height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; background:var(--fl); }
@@ -96,7 +96,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
 <canvas id="buehne" aria-label="3D-Modell des menschlichen Körpers. Ziehen dreht, zwei Finger vergrößern und verschieben, Antippen benennt."></canvas>
 <header>
   <h1 class="hb-name">Human<span>Med</span></h1>
-  <div class="suchfeld">
+  <div class="suchfeld hb-suche">
     <input id="suche" type="search" placeholder="Struktur suchen" autocomplete="off" aria-label="Struktur suchen">
     <ul id="funde"></ul>
   </div>
