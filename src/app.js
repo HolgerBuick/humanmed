@@ -48,7 +48,7 @@ const knotenPx = { value:0 }; // Lymphknoten: Mindestradius auf dem Bildschirm, 
 let ganz = null; // Ziel und Abstand, solange der ganze Körper eingepasst ist
 function groesse() {
   document.documentElement.classList.toggle('klein-drin', window.parent !== window && innerHeight < 480);
-  const feld = ['#bewegen', '#durchsicht', '#ort'].map($).find(f => !f.hidden);
+  const feld = ['#bewegen', '#ebenen', '#ort'].map($).find(f => !f.hidden);
   const h = !feld || breit.matches || kleinDrin() || nurBild() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
@@ -64,7 +64,7 @@ function neuEinpassen() {
 
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
-  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 8 : 56, unten = nurBild() ? 8 : H < innerHeight ? 4 : kleinDrin() ? ($('#karte').hidden ? H - $('#ebenen').getBoundingClientRect().top + 6 : 8) : H - $('.leiste').getBoundingClientRect().top + 6;
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 8 : 56, unten = nurBild() ? 8 : H < innerHeight ? 4 : kleinDrin() && !$('#karte').hidden ? 8 : H - $('.leiste').getBoundingClientRect().top + 6;
   const r = lauf?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
@@ -241,14 +241,15 @@ async function zeige(id, an) {
   if (e.mesh) { e.mesh.visible = e.an; neu(); }
   regler();
 }
-$('#ebenen').innerHTML = EBENEN.map(([id, name, f]) => `<button type="button" data-ebene="${id}" aria-pressed="false" style="--f:${f}"><i></i>${name}</button>`).join('');
-$('#ebenen').onclick = ev => { const b = ev.target.closest('button'); if (b) zeige(b.dataset.ebene, b.getAttribute('aria-pressed') !== 'true'); };
-// Deckkraft je Ebene: ein Regler für jede eingeblendete
+// Je Ebene eine Zeile: Schalter und, solange sie eingeblendet ist, ihr Regler für die Deckkraft
+$('#deckregler').innerHTML = EBENEN.map(([id, name, f]) => `<div class="ebene" data-zeile="${id}"><button type="button" data-ebene="${id}" aria-pressed="false" style="--f:${f}"><i></i>${name}</button><input type="range" data-deck="${id}" min="5" max="100" aria-label="${name}: Deckkraft"><output></output></div>`).join('');
+$('#ebenen').onclick = ev => { const b = ev.target.closest('[data-ebene]'); if (b) zeige(b.dataset.ebene, b.getAttribute('aria-pressed') !== 'true'); };
 function regler() {
-  $('#deckregler').innerHTML = EBENEN.filter(([id]) => ebenen[id]?.an).map(([id, name]) =>
-    `<label>${name} <output>${deckVon(id)} %</output><input type="range" data-deck="${id}" min="5" max="100" value="${deckVon(id)}"></label>`).join('')
-    || '<p class="klein">Unten ein Körpersystem einschalten.</p>';
-  if (!$('#durchsicht').hidden) einpassen();
+  for (const zeile of $('#deckregler').children) {
+    const id = zeile.dataset.zeile, a = deckVon(id);
+    zeile.classList.toggle('an', !!ebenen[id]?.an); zeile.querySelector('input').value = a; zeile.querySelector('output').textContent = a + ' %';
+  }
+  if (!$('#ebenen').hidden) einpassen();
 }
 // Bühne an die Höhe eines offenen Felds anpassen und den ganzen Körper wieder zeigen
 function einpassen() {
@@ -257,7 +258,7 @@ function einpassen() {
 }
 $('#deckregler').oninput = ev => {
   const id = ev.target.dataset.deck;
-  (ort ? ort.deck : deck)[id] = +ev.target.value; ev.target.previousElementSibling.textContent = ev.target.value + ' %';
+  (ort ? ort.deck : deck)[id] = +ev.target.value; ev.target.nextElementSibling.textContent = ev.target.value + ' %';
   if (ebenen[id]) deckkraft(ebenen[id]);
   if (ort) return; // in der Einzelansicht gilt es nur dort
   try { localStorage.setItem('humanmed-deckkraft', JSON.stringify(deck)); } catch {}
@@ -289,10 +290,10 @@ const titel = t => {
 const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 // gruppe und name: mehrere Teile zusammen, z. B. das ganze Herz
 function waehle(e, nr, gruppe = [{ e, nr }], name) {
-  if (e) for (const id of ['bewegen','durchsicht','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
+  if (e) for (const id of ['bewegen','ebenen','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
   gewaehlt = e ? gruppe : null; durchblick.value = 0;
-  $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#durchsicht').hidden;
+  $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#ebenen').hidden;
   if (!e) return imKasten(); // nichts gewählt: der Knopf oben führt zum ganzen Körper
   for (const x of gruppe) setze(x.e, x.nr, 1, true);
   const t = e.teile[nr], gleich = gruppe.every(x => x.e.teile[x.nr].en === t.en), h = name && !gleich ? name : titel(t);

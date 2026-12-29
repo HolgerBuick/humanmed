@@ -37,12 +37,13 @@ return Math.round((Date.now() - anfang) / 1000) + ' s';
 }
 const teile = {};
 teile.Bedienung = async ({ s, lage, frei }) => {
+await s.click('[data-blatt="ebenen"]'); await erreichbar(s, '[data-ebene]');
 for (const e of ['muskeln','kreislauf','nerven','organe','lymphe','baender','haut']) {
   await s.click(`[data-ebene="${e}"]`);
   await s.waitForFunction(id => humanmed.ebenen[id].mesh?.visible, e, { timeout:120000 });
   await s.click(`[data-ebene="${e}"]`);
 }
-await s.click('.hb-lupe'); await s.fill('.hb-suchblatt input', 'femur'); await s.locator('.hb-fund').first().click();
+await s.click('[data-blatt="ebenen"]'); await s.click('.hb-lupe'); await s.fill('.hb-suchblatt input', 'femur'); await s.locator('.hb-fund').first().click();
 assert.match(await s.locator('#kName').innerText(), /Oberschenkelknochen/);
 await s.click('#kZu'); await s.click('[data-blick="0,0,1"]'); await s.waitForTimeout(1500);
 let getroffen = false;
@@ -51,7 +52,7 @@ assert.ok(getroffen, 'Antippen findet nichts'); assert.equal(await s.evaluate(()
 await s.click('#kZu'); await s.click('[data-blatt="bewegen"]');
 await s.waitForSelector('[data-lauf]');
 assert.equal(await s.locator('[data-lauf]').count(), 21);
-await erreichbar(s, '[data-lauf], .leiste button, [data-ebene]');
+await erreichbar(s, '[data-lauf], .leiste button');
 await frei();
 const ruhe = await lage(); assert.equal(JSON.parse(ruhe).length, 33);
 await s.locator('[data-lauf]').first().click(); await s.waitForTimeout(600); await frei(); await s.click('#halt'); await s.waitForTimeout(700);
@@ -67,11 +68,11 @@ await s.waitForTimeout(1200);
 await s.evaluate(() => { humanmed.steuerung._pointers.push(77); humanmed.steuerung._pointerPositions[77] = { x:0, y:0 }; });
 const vor = await winkel(); await s.mouse.move(150, 300); await s.mouse.down(); await s.mouse.move(260, 300, { steps:5 }); await s.mouse.up(); await s.waitForTimeout(300);
 assert.ok(Math.abs(await winkel() - vor) > .3, 'Drehen hängt');
-await s.click('[data-blatt="durchsicht"]'); await s.click('[data-ebene="muskeln"]');
+await s.click('[data-blatt="bewegen"]'); await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="muskeln"]');
 await s.locator('[data-deck="muskeln"]').fill('15');
 assert.equal(await s.evaluate(() => humanmed.ebenen.muskeln.mesh.material.opacity), .15);
 await s.screenshot({ path:process.env.BILD || '/tmp/durchsicht.png' });
-await s.click('[data-ebene="muskeln"]'); await s.click('[data-blatt="durchsicht"]');
+await s.click('[data-ebene="muskeln"]'); await s.click('[data-blatt="ebenen"]');
 };
 teile.Antippen = async ({ s, kontext, an }) => {
 // Einzelansichten: Kopf öffnen, Gehirnteil antippen, zurück
@@ -124,15 +125,16 @@ assert.deepEqual(await s.evaluate(async () => {
 teile.Bildschirme = async ({ s }) => {
 // Computer mit Maus und Handy quer: dieselben Knöpfe ohne Wischen
 for (const [width, height] of [[1280,800],[780,360],[360,600]]) {
-  await s.setViewportSize({ width, height }); await s.click('[data-blatt="bewegen"]'); await erreichbar(s, '[data-lauf], .leiste button, [data-ebene]');
+  await s.setViewportSize({ width, height }); await s.click('[data-blatt="bewegen"]'); await erreichbar(s, '[data-lauf], .leiste button');
   await s.click('[data-lauf="salto"]'); await s.click('#ruhe'); await s.click('[data-blatt="bewegen"]');
+  await s.click('[data-blatt="ebenen"]'); await erreichbar(s, '[data-ebene], [data-deck="skelett"], .leiste button'); await s.click('[data-blatt="ebenen"]');
   await s.click('[data-blatt="orte"]'); await erreichbar(s, '[data-ort]'); await s.click('[data-ort="auge"]');
   await s.waitForFunction(() => humanmed.ort?.rahmen); await erreichbar(s, '[data-szene], #oSeite, #oAus, #zurueck'); await s.click('#zurueck');
 }
 };
 teile.Vollbild = async ({ s }) => {
 // Lymphe: kein Muster-Knoten zwischen den Füßen, keine Zeigelinien, und von Weitem gut zu sehen
-await s.click('[data-ebene="lymphe"]'); await s.waitForFunction(() => humanmed.ebenen.lymphe?.mesh?.visible);
+await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="lymphe"]'); await s.waitForFunction(() => humanmed.ebenen.lymphe?.mesh?.visible); await s.click('[data-blatt="ebenen"]');
 assert.deepEqual(await s.evaluate(() => Object.values(humanmed.ebenen).flatMap(e => e.teile ?? []).filter(t => /[a-z]j$|malleolusi$|^Lymph node$/.test(t.en)).map(t => t.en)), []);
 const t = await s.evaluate(() => { const k = humanmed.steuerung.object, v = humanmed.steuerung.target.clone(), c = document.querySelector('canvas'); k.updateMatrixWorld(); let da = 0, n = 0;
   for (const t of humanmed.ebenen.lymphe.teile) if (/popliteal|inguinal|cubital/i.test(t.en)) { t.box.getCenter(v).project(k); n++;
@@ -154,7 +156,7 @@ for (const zu of [() => s.click('#vollbildZu'), () => s.keyboard.press('Escape')
   assert.equal(await s.evaluate(() => document.querySelector('canvas').clientHeight === innerHeight), true);
   assert.ok(await abstand() < weit - 5, 'Körper nicht größer');
   await zu(); await s.waitForTimeout(500);
-  await erreichbar(s, '.leiste button, [data-ebene], .blicke button'); assert.ok(Math.abs(await abstand() - weit) < 1);
+  await erreichbar(s, '.leiste button, .blicke button'); assert.ok(Math.abs(await abstand() - weit) < 1);
 }
 // Angetipptes zeigt im Vollbild nur seinen Namen
 await s.click('#vollbild'); await s.evaluate(() => humanmed.waehle(humanmed.ebenen.skelett, 0));
@@ -208,7 +210,7 @@ for (const knopf of [null, 'Hinten', 'Vorn']) {
   assert.equal((await mitte()).da, 'buehne', 'verdeckt');
 }
 assert.equal(await f.locator('#kName').innerText(), 'Oberschenkelknochen');
-for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await f.locator(w).isVisible(), false, w);
+for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await f.locator(w).isVisible(), false, w); // klein: nur der Körper und der Name
 // Rückweg: Antippen meldet der anderen Seite den Eintrag, ein Sprung von außen nicht; danach geht der Sprung zum vorigen Teil wieder
 const post = () => s.evaluate(() => post.splice(0)), tippe = async en => {
   const [x, y] = await f.evaluate(en => { const t = humanmed.ebenen.skelett.teile.find(t => t.en === en && t.s === 'l'), v = t.box.getCenter(humanmed.steuerung.target.clone()), k = humanmed.steuerung.object;
@@ -224,8 +226,10 @@ await f.waitForFunction(() => humanmed.gewaehlt?.length === 2 && /Oberschenkel/.
 // Ein leeres # zeigt wieder das ganze Skelett, die Knöpfe für die Ebenen sind da und nichts Verdecktes
 await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#');
 await f.waitForFunction(() => !humanmed.gewaehlt && [...document.querySelectorAll('#ebenen [aria-pressed=true]')].length === 1);
-assert.equal(await f.locator('#ebenen').isVisible(), true); assert.equal(await f.locator('.leiste').isVisible(), false); assert.deepEqual(await post(), []);
-await f.locator('#ebenen button').nth(1).click(); await f.waitForFunction(() => document.querySelectorAll('#ebenen [aria-pressed=true]').length === 2);
+// klein bleibt von der Leiste nur „Ebenen“
+assert.deepEqual(await f.locator('.leiste button:visible').allInnerTexts().then(t => t.length), 1); assert.deepEqual(await post(), []);
+await f.locator('.leiste [data-blatt="ebenen"]').click(); await f.locator('#ebenen [data-ebene]').nth(1).click(); await f.waitForFunction(() => document.querySelectorAll('#ebenen [aria-pressed=true]').length === 2);
+await f.locator('.leiste [data-blatt="ebenen"]').click();
 await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#s=skeletal-system/femur');
 await f.waitForFunction(() => humanmed.gewaehlt?.length === 2); await s.waitForTimeout(500);
 // Jedes Teil führt höchstens zu einem Eintrag
@@ -236,7 +240,7 @@ await s.setViewportSize({ width:760, height:780 }); await s.evaluate(() => { doc
 assert.equal((await mitte()).da, 'buehne', 'quer verdeckt');
 await s.evaluate(() => { document.querySelector('iframe').style.cssText = 'border:0;width:390px;height:640px'; });
 await f.waitForFunction(() => innerHeight === 640 && !document.documentElement.classList.contains('klein-drin'));
-for (const w of ['header', '.leiste', '#ebenen', '#kHeran']) assert.equal(await f.locator(w).isVisible(), true, w);
+for (const w of ['header', '.leiste', '#kHeran']) assert.equal(await f.locator(w).isVisible(), true, w);
 await s.waitForTimeout(300); assert.equal((await mitte()).da, 'buehne', 'groß verdeckt');
 };
 teile.OhneNetz = async ({ s, kontext, bereit }) => {
@@ -245,7 +249,7 @@ for (let i = 0; i < 60 && (await fehlt()).length; i++) await s.waitForTimeout(50
 assert.deepEqual(await fehlt(), [], 'nicht für unterwegs gespeichert');
 await kontext.setOffline(true);
 await s.reload(); await bereit();
-await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });
+await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });
 };
 const wahl = Object.entries(teile).filter(([name]) => !process.argv[2] || name.startsWith(process.argv[2]));
 assert.ok(wahl.length, 'Diesen Teil gibt es nicht');

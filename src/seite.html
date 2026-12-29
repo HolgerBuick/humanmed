@@ -30,18 +30,23 @@ h1 { margin:0; font-size:18px; letter-spacing:-.01em; } h1 span { color:var(--ak
 footer { position:fixed; left:0; right:0; bottom:0; display:flex; flex-direction:column; gap:8px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); pointer-events:none; }
 footer > * { pointer-events:auto; }
 /* Nichts wird seitlich weggeschoben: mit der Maus käme man sonst nicht heran. */
-#ebenen, .leiste { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; padding:0 10px; width:100%; max-width:560px; align-self:center; }
-#ebenen button { min-height:36px; padding:0 4px; font-size:13px; white-space:nowrap; }
-.leiste button { min-height:48px; padding:3px 2px; border-radius:16px; font-size:12px; line-height:1.25; } .leiste b { display:block; font-size:17px; font-weight:400; }
+.leiste { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; padding:0 10px; width:100%; max-width:440px; align-self:center; }
+.leiste button { padding:0 4px; font-size:13px; white-space:nowrap; } .leiste b { margin-right:3px; font-size:15px; font-weight:400; }
 .leiste [aria-expanded="true"] { border-color:var(--akzent); }
-.einzeln #ebenen, :root:not(.einzeln) #zurueck { display:none; }
+:root:not(.einzeln) #zurueck { display:none; }
 #ebenen i { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:50%; background:var(--f); opacity:.35; }
 #ebenen [aria-pressed="true"] i { opacity:1; }
 .laedt { animation:blinken .7s infinite alternate; } @keyframes blinken { to { opacity:.4; } }
 .blatt, .feld, #karte { align-self:center; width:min(520px, 100% - 20px); max-height:46dvh; overflow:auto; padding:14px 16px; border:1px solid var(--rand); border-radius:22px; background:var(--fl); }
 .blatt h2, #karte h2 { margin:0; font-size:18px; line-height:1.25; }
 .reihe { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
-#durchsicht { max-height:34dvh; padding:10px 14px; }
+#ebenen { padding:10px 12px; } #ebenen .klein { margin:0 0 4px; }
+.ebene { display:grid; grid-template-columns:118px minmax(0, 1fr) 42px; align-items:center; gap:8px; margin-top:2px; }
+.ebene button { min-height:34px; padding:0 8px; text-align:left; font-size:13px; white-space:nowrap; }
+.ebene output { font-size:12px; color:var(--leise); text-align:right; }
+.ebene:not(.an) :is(input, output) { visibility:hidden; }
+/* In der Einzelansicht steht fest, was zu ihr gehört: nur die Regler */
+.einzeln .ebene:not(.an) { display:none; } .einzeln .ebene button { pointer-events:none; }
 #bewegen, #ort { display:flex; flex-direction:column; gap:8px; padding:10px; max-height:none; }
 #laeufe, #gelenke, #oSzenen { margin:0; } #laeufe { max-height:42dvh; overflow-y:auto; } #orte .klein { margin:0; }
 .bk-knopf { display:inline-flex; align-items:center; justify-content:center; flex:none; box-sizing:border-box; width:44px; height:44px; padding:0; border-radius:50%; font-size:20px; line-height:1; text-decoration:none; } .bk-knopf[hidden] { display:none; } .bk-knopf { border:1px solid var(--rand); background:var(--fl); color:inherit; }
@@ -50,35 +55,33 @@ footer > * { pointer-events:auto; }
 #hand { display:flex; flex-direction:column; gap:8px; }
 .kopfzeile { display:flex; align-items:center; gap:6px; } .kopfzeile b { flex:1; min-width:0; font-size:16px; } .kopfzeile button { min-height:38px; padding:0 12px; font-size:13px; }
 .zeile { display:flex; align-items:center; gap:10px; } .zeile input { flex:1; min-width:0; } .rund { width:46px; padding:0; flex:none; }
-#deckregler { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:4px 18px; }
 label { display:block; font-size:13px; color:var(--leise); } input[type=range] { display:block; width:100%; height:28px; accent-color:var(--akzent); }
 #karte p { margin:2px 0 0; } #kLatein { font-style:italic; } #kEnglisch, #kSystem { color:var(--leise); font-size:13px; }
 a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:99px; color:inherit; text-decoration:none; }
 .klein { font-size:12.5px; color:var(--leise); } .klein a { color:var(--akzent); }
 #laden, #meldung { position:fixed; left:50%; translate:-50% 0; top:45%; padding:10px 18px; border-radius:18px; background:var(--fl); text-align:center; max-width:92vw; }
-#meldung { top:auto; bottom:130px; z-index:9; } #meldung:empty { display:none; }
+#meldung { top:auto; bottom:74px; z-index:9; } #meldung:empty { display:none; }
 #kOrt { width:100%; border-color:var(--akzent); background:#17424a; }
 @media (max-width:520px) { h1 { font-size:15px; } }
 /* Breit oder Handy quer: Felder links neben dem Körper (gleiche Bedingung wie „breit“ in app.js) */
 @media (min-width:901px), (max-height:500px) and (min-width:600px) {
-  #ebenen { grid-template-columns:repeat(8, minmax(0, 1fr)); max-width:900px; }
-  .blatt, #karte, #ort, #bewegen { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); width:min(340px, 36vw); max-height:calc(100dvh - 184px); overflow-y:auto; }
+  .blatt, #karte, #ort, #bewegen { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); width:min(340px, 36vw); max-height:calc(100dvh - 130px); overflow-y:auto; }
   #laeufe { max-height:none; } #bewegen.zu #laeufe { display:flex; order:9; } #andere { display:none; }
-  #deckregler { grid-template-columns:1fr; }
   .links { left:calc(min(340px, 36vw) + 20px); }
 }
 @media (max-height:500px) and (min-width:600px) {
-  .leiste button { min-height:36px; } .leiste b { display:inline; font-size:14px; } .blicke button { min-height:36px; }
-  .blatt, #karte, #ort, #bewegen { max-height:calc(100dvh - 160px); padding:8px 10px; }
+  .leiste button, .blicke button { min-height:36px; }
+  .blatt, #karte, #ort, #bewegen { max-height:calc(100dvh - 116px); padding:8px 10px; } .ebene button { min-height:30px; }
 }
 /* Klein in eine andere Seite eingebettet (Klasse setzt groesse() in app.js): fast nur der Körper und der Name des Teils */
-.klein-drin :is(header, .leiste, .blatt, #bewegen, #ort), .klein-drin #karte > :not(h2), .klein-drin:has(#karte:not([hidden])) #ebenen { display:none; }
+.klein-drin :is(header, .blatt:not(#ebenen), #ort, .leiste button:not([data-blatt="ebenen"])), .klein-drin #karte > :not(h2), .klein-drin:has(#karte:not([hidden])) .leiste { display:none; }
+.klein-drin .leiste { display:flex; align-self:flex-start; width:auto; } .klein-drin .leiste button { min-height:34px; padding:0 12px; } .klein-drin #ebenen { max-height:calc(100dvh - 56px); }
 .klein-drin #karte { position:static; align-self:flex-start; width:auto; max-width:calc(100% - 20px); margin-left:10px; padding:5px 14px; } .klein-drin #karte h2 { font-size:15px; }
 .klein-drin .blicke { top:8px; } .klein-drin .links { top:8px; left:10px; } .klein-drin #meldung { bottom:50px; }
 /* Vollbild: nur der Körper; Angetipptes zeigt unten seinen Namen */
 :root:not(.nur-bild) #vollbildZu { display:none; }
 #vollbildZu { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); width:42px; padding:0; opacity:.55; }
-.nur-bild :is(header, .blicke, .links, .leiste, #ebenen, .blatt, #bewegen, #ort), .nur-bild #karte > :not(h2) { display:none; }
+.nur-bild :is(header, .blicke, .links, .leiste, .blatt, #bewegen, #ort), .nur-bild #karte > :not(h2) { display:none; }
 .nur-bild #karte { position:static; align-self:center; width:auto; max-width:calc(100% - 20px); padding:5px 14px; } .nur-bild #karte h2 { font-size:15px; }
 /* Hell oder dunkel: aussehen.js */
 html[data-theme=light] { color-scheme:light; --fl:rgb(255 255 255 / 94%); --rand:#c6cfe2; --text:#1b2234; --leise:#545f78; --akzent:#0f766e; }
@@ -112,7 +115,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   </section>
   <section class="blatt" id="bewegen" hidden data-hb-zurueck='.leiste [data-blatt="bewegen"]' aria-label="Bewegen">
     <div class="kopfzeile" id="wahl" hidden><b id="laufName"></b><button type="button" id="ruhe" hidden>⟲ Zurück</button><button type="button" id="andere">Andere</button></div>
-    <div class="reihe" id="laeufe"><button type="button" id="selbst" aria-pressed="false">✋ Selbst bewegen</button></div>
+    <div class="reihe" id="laeufe"><button type="button" id="selbst" aria-pressed="false">✋ Selbst bewegen</button><button type="button" id="leben" aria-pressed="false">♥ Herzschlag</button></div>
     <div class="zeile" id="spieler" hidden><button type="button" class="rund" id="halt" aria-label="Anhalten">⏸</button><input type="range" id="stand" min="0" max="1000" value="0" aria-label="Stelle in der Bewegung"><button type="button" class="rund" id="tempo" aria-label="Tempo: normal">1×</button></div>
     <div id="hand" hidden>
       <div class="reihe" id="gelenke"></div>
@@ -120,8 +123,8 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
     </div>
   </section>
   <section class="blatt" id="orte" hidden data-hb-zurueck='.leiste [data-blatt="orte"]' aria-label="Einzelne Körperteile"></section>
-  <section class="blatt" id="durchsicht" hidden data-hb-zurueck='.leiste [data-blatt="durchsicht"]'>
-    <p class="klein" style="margin:0 0 6px">Deckkraft: nach links wird die Ebene durchsichtig.</p>
+  <section class="blatt" id="ebenen" hidden data-hb-zurueck='.leiste [data-blatt="ebenen"]' aria-label="Körpersysteme ein- und ausblenden">
+    <p class="klein">Name: ein und aus. Regler nach links: durchsichtig.</p>
     <div id="deckregler"></div>
   </section>
   <section class="blatt hb-blatt" id="menue" hidden>
@@ -138,8 +141,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
     <div class="reihe" id="oSzenen"></div>
     <label class="zeile">Auseinander<input type="range" id="oAus" min="0" max="150" value="0"></label>
   </section>
-  <div class="leiste"><button type="button" data-blatt="orte" aria-expanded="false"><b>🔍</b> Körperteile</button><button type="button" data-blatt="bewegen" aria-expanded="false"><b>🚶</b> Bewegen</button><button type="button" data-blatt="durchsicht" aria-expanded="false"><b>◐</b> Durchsicht</button><button type="button" id="leben" aria-pressed="false"><b>♥</b> Herzschlag</button></div>
-  <nav id="ebenen" aria-label="Körpersysteme ein- und ausblenden"></nav>
+  <div class="leiste"><button type="button" data-blatt="orte" aria-expanded="false"><b>🔍</b> Körperteile</button><button type="button" data-blatt="ebenen" aria-expanded="false"><b>◐</b> Ebenen</button><button type="button" data-blatt="bewegen" aria-expanded="false"><b>🚶</b> Bewegen</button></div>
 </footer>
 <!--SKRIPT-->
 </body>
