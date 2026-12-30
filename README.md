@@ -7,7 +7,7 @@ Der menschliche Körper in 3D: https://holgerbuick.github.io/humanmed/
 - Lymphgefäße vereinfacht von Hand eingezeichnet (die Vorlage enthält keine)
 - drehen, vergrößern, antippen (Name deutsch, lateinisch, englisch), suchen, ausblenden
 - 21 aufgezeichnete Bewegungen (Gehen, Treppe, Rad, Salto, Tanz, Yoga …), anhalten, langsam, Bild für Bild
-- 8 krankheitstypische Gangbilder (Parkinson, Halbseitenlähmung, Ataxie …) mit Merkmalen, nachgestellt (`build/gangbilder.mjs`), nicht an Patienten gemessen
+- 8 krankheitstypische Gangbilder (Parkinson, Halbseitenlähmung, Ataxie …) mit Merkmalen: die Halbseitenlähmung an einem Patienten gemessen, die anderen nachgestellt (`build/gangbilder.mjs`)
 - Gelenke von Hand bewegen, Herzschlag und Atmung
 - als App installierbar (läuft dann ohne Netz), als einzelne HTML-Datei herunterladbar, teilbar
 

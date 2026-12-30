@@ -554,7 +554,7 @@ function modus(art) {
   if (!l) { for (const s of ['links','rechts']) Object.assign(haltung[s], leer()); stelle(); zeigeRegler(); }
   $('#spieler').hidden = !l; $('#hand').hidden = art !== 'selbst'; $('#ruhe').hidden = !l;
   $('#krank').hidden = !l?.krankheit;
-  if (l?.krankheit) { $('#kZeichen').textContent = l.krankheit.zeichen; $('#kBei').textContent = 'Kommt vor bei: ' + l.krankheit.bei + '.'; }
+  if (l?.krankheit) { $('#kZeichen').textContent = l.krankheit.zeichen; $('#kBei').textContent = 'Kommt vor bei: ' + l.krankheit.bei + '.'; $('#kHerkunft').textContent = (l.krankheit.herkunft ?? 'Nachgestellt nach der Lehrbuch-Beschreibung, nicht an Patienten aufgezeichnet.') + ' Nicht zur Diagnose.'; }
   $('#wahl').hidden = !art; $('#laufName').textContent = l ? l.name : 'Selbst bewegen';
   $('#bewegen').classList.toggle('zu', !!art); // schmaler Bildschirm: Liste einklappen, damit der Körper Platz hat
   $('#selbst').setAttribute('aria-pressed', art === 'selbst');

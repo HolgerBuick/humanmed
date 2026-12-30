@@ -1,9 +1,11 @@
 // Krankheitstypische Gangbilder, nachgestellt: Sie entstehen aus dem gemessenen normalen Gehen, indem einzelne Gelenke
-// nach der Lehrbuch-Beschreibung verändert werden. Nicht an Patienten aufgezeichnet; so steht es auch in der App.
+// nach der Lehrbuch-Beschreibung verändert werden. Nur die Halbseitenlähmung ist an einem Patienten gemessen; die App sagt, was was ist.
 // Betroffen ist bei einseitigen Bildern immer die rechte Seite.
+import fs from 'fs';
 import * as THREE from 'three';
 import { LENDE, HALS, ARME, schultern } from '../src/gelenke.js';
 
+const SCHLAG = JSON.parse(fs.readFileSync(new URL('./schlaganfall.json', import.meta.url)));
 const GRAD = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
 const rest = x => x - Math.floor(x);
 // weicher Buckel von 0 auf 1 und zurück zwischen den Stellen a und e eines Schritts (0..1)
@@ -59,13 +61,22 @@ export function gangbild(art, gehen, G, weltlage, SOHLE) {
       w.arme(a => { for (const s of [1, -1]) { a.daempfe(s, .15); a.nachVorn(s, 8); a.ellbogen(s, 55); } });
       w.rumpf(25); w.kopf(14);
     } },
-    halbseite:{ dauer:1.8, je(w, f) {
-      const r = rest(f + .5), schwung = buckel(r, .58, 1.02);
-      w.huefte(-1, x => x * .6 + 4); w.knie(-1, x => x * .25 + 3); w.fuss(-1, x => x * .2 - 14 - 8 * schwung);
-      w.spreize(-1, 22 * schwung); // Zirkumduktion: das steife Bein schwingt im Bogen außen herum
-      w.huefte(1, x => x * .75); w.knie(1, x => x * .85 + 6);
-      w.arme(a => { a.daempfe(-1, .1); a.seit(-1, 4); a.nachVorn(-1, 12); a.ellbogen(-1, 95); a.hand(-1, 45); a.daempfe(1, .7); });
-      w.rumpf(6, -7 * schwung);
+    // Gemessen: Beugewinkel eines Menschen nach Schlaganfall (build/schlaganfall.json). Drehungen, Hände und Kopf vom normalen Gehen.
+    halbseite:{ dauer:SCHLAG.dauer, je(w, f) {
+      const wert = (seite, gelenk, achse) => { // Kurve über einen Schritt, der mit dem Aufsetzen dieses Fußes beginnt
+        const k = SCHLAG[seite][gelenk][achse], x = rest(f - (seite === 'R' ? SCHLAG.versatz : 0)) * (k.length - 1), i = Math.floor(x);
+        return k[i] + (k[Math.min(i + 1, k.length - 1)] - k[i]) * (x - i);
+      };
+      w.arme(a => { for (const [s, seite] of [[1, 'L'], [-1, 'R']]) {
+        a.daempfe(s, 0); a.nachVorn(s, wert(seite, 'Shoulder', 0)); a.ellbogen(s, wert(seite, 'Elbow', 0));
+      } });
+      for (const [s, seite] of [[1, 'L'], [-1, 'R']]) {
+        // Abzüge: Beckenneigung bzw. Versatz der Marker am Sprunggelenk, die unser Körper in der Grundstellung nicht hat
+        w.huefte(s, () => wert(seite, 'Hip', 0) - wert(seite, 'Pelvis', 0));
+        w.knie(s, () => Math.max(0, wert(seite, 'Knee', 0)));
+        w.fuss(s, () => wert(seite, 'Ankle', 0) - 8);
+      }
+      w.rumpf((wert('L', 'Thorax', 0) + wert('R', 'Thorax', 0)) / 2);
     } },
     stepper:{ dauer:1.3, je(w, f) {
       const r = rest(f + .5), schwung = buckel(r, .55, 1.05), haengt = fenster(r, .6, 1.02, .1);

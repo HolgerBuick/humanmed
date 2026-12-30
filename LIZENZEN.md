@@ -23,7 +23,10 @@ Wegen der Teile mit „NC“ dürfen die Modelle so nicht kommerziell genutzt we
 `modelle/bewegungen.bin` enthält Ausschnitte aus der CMU Graphics Lab Motion Capture Database,
 auf die Gelenke des Modells übertragen, geglättet und zu Schleifen geschlossen
 (`build/bewegungen.mjs`, `build/bewegungen.json`). Die krankheitstypischen Gangbilder sind aus dem
-Ausschnitt „Gehen“ nachgestellt (`build/gangbilder.mjs`), keine Aufzeichnungen von Patienten. Die Daten sind weltweit frei für Forschung
+Ausschnitt „Gehen“ nachgestellt (`build/gangbilder.mjs`). Ausnahme Halbseitenlähmung: Die Gelenkwinkel
+(`build/schlaganfall.json`) sind gemittelt aus den Aufnahmen der Person TVC41 in: T. Van Criekinge et al.,
+„A full-body motion capture gait dataset of 138 able-bodied adults across the life span and 50 stroke survivors“,
+Scientific Data 2023, Daten auf figshare unter CC0. Die Daten sind weltweit frei für Forschung
 und kommerzielle Projekte.
 
 The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu).
