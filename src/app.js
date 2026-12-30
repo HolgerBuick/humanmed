@@ -52,6 +52,7 @@ function groesse() {
   const h = !feld || breit.matches || kleinDrin() || nurBild() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
+  steuerung.rotateSpeed = .006 * h / (2 * Math.PI); // gleich schnell wie Cube Swap: je Bildpunkt derselbe Winkel
   knotenPx.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(16)) / h;
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); neu();
 }
@@ -93,6 +94,7 @@ const TEILFARBEN = [[/^iris$/i, '#4a7f96'], [/^retina$/i, '#d9805f'], [/^cornea$
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };
 const auswahlModus = { value:0 };
 const durchblick = { value:0 }; // 1: Hervorgehobenes scheint durch alles davor (nach einem Link von außen)
+const geist = { value:0 };      // 1: Etwas ist gewählt, alles andere wird durchsichtig (wie in Cube Swap, VERTRAG.md im Baukasten)
 // Einzelansicht: Ausschnitt (von, bis) und Auseinanderziehen der Teile um eine Mitte
 const schnitt = { von:{ value:new THREE.Vector3(-999,-999,-999) }, bis:{ value:new THREE.Vector3(999,999,999) }, aus:{ value:0 }, mitte:{ value:new THREE.Vector3() } };
 const ebenen = {};
@@ -104,7 +106,7 @@ function material(e) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62, metalness:0, side:THREE.DoubleSide });
   if (e.id === 'lymphe') m.defines.KNOTEN = 1;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uEbene:{ value:e.nr }, uDurch:durchblick, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte, uKnoten:knotenPx });
+    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uGeist:geist, uEbene:{ value:e.nr }, uDurch:durchblick, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte, uKnoten:knotenPx });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float teil; attribute float regung; uniform sampler2D uStand; uniform float uHerz, uAtem; uniform vec3 uMitte;
@@ -127,11 +129,15 @@ function material(e) {
         if (uDurch == 1 && vStand.g > .5) gl_Position.z = gl_Position.z * .1 - gl_Position.w * .9;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform int uWahl, uEbene; uniform vec3 uVon, uBis; varying vec3 vRuhe; varying vec4 vStand; flat varying int vTeil;`)
+        uniform int uWahl, uEbene, uGeist; uniform vec3 uVon, uBis; varying vec3 vRuhe; varying vec4 vStand; flat varying int vTeil;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (vStand.r > .5 || any(lessThan(vRuhe, uVon)) || any(greaterThan(vRuhe, uBis))) discard;`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        if (vStand.g > .5) gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.1, .85, 1.), .7), 1.);
+        if (vStand.g > .5) gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.1, .85, 1.), .8), 1.);
+        else if (uGeist == 1 && uWahl == 0) { // Raster: nur jeder vierte Punkt bleibt, so scheint das Gewählte durch beliebig viel hindurch
+          if (mod(floor(gl_FragCoord.x) + 2. * floor(gl_FragCoord.y), 4.) > .5) discard;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.6, .68, .8), .3);
+        }
         if (uWahl == 1) gl_FragColor = vec4(float(vTeil % 256) / 255., float(vTeil / 256) / 255., float(uEbene + 1) / 255., 1.);`);
   };
   return m;
@@ -266,6 +272,7 @@ $('#deckregler').oninput = ev => {
 document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => {
   const r = b.dataset.blick.split(',').map(Number);
   if (kleinDrin() && gewaehlt) rahme(r); else blick(r);
+  selbstGedreht = true;
 });
 
 // ---------- Auswahl ----------
@@ -292,7 +299,7 @@ const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 function waehle(e, nr, gruppe = [{ e, nr }], name) {
   if (e) for (const id of ['bewegen','ebenen','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
-  gewaehlt = e ? gruppe : null; durchblick.value = 0;
+  gewaehlt = e ? gruppe : null; durchblick.value = 0; geist.value = e ? 1 : 0; mitteAb = 0;
   $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#ebenen').hidden;
   if (!e) return imKasten(); // nichts gewählt: der Knopf oben führt zum ganzen Körper
   for (const x of gruppe) setze(x.e, x.nr, 1, true);
@@ -348,6 +355,9 @@ let start = null, finger = 0, letzter = null; // letzter: das vorige Antippen, f
 addEventListener('pointerdown', ev => {
   if (!ev.isPrimary) return;
   finger = 0; steuerung._pointers.length = 0; steuerung._pointerPositions = {};
+  // Strg (am Mac ⌘) + Ziehen dreht, wie in Google Maps. OrbitControls kehrt bei gedrückter Taste Schieben in Drehen um.
+  steuerung.mouseButtons.LEFT = ev.ctrlKey || ev.metaKey ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+  if (ev.target === renderer.domElement) { selbstGedreht = true; mitteAb = 0; }
 }, true);
 renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = finger === 1 ? [ev.clientX, ev.clientY, ev.timeStamp] : null; });
 addEventListener('pointercancel', () => { finger = 0; start = null; });
@@ -358,7 +368,7 @@ addEventListener('pointerup', ev => {
     const t = treffer(ev.clientX, ev.clientY), zeit = ev.timeStamp; // Zeit des Tippens, nicht des Rechnens: langsame Geräte
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
-    if (o) oeffne(o.ort, o.s); else { waehle(t?.e, t?.nr); if (t) sagWeiter(t.e, t.nr); }
+    if (o) oeffne(o.ort, o.s); else { waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); mitteAb = performance.now() + 420; gesendet = ''; } } // erst nach der Frist fürs Doppeltippen rücken
   }
   start = null;
 });
@@ -555,6 +565,7 @@ $('#leben').onclick = () => { leben = !leben; $('#leben').setAttribute('aria-pre
 
 renderer.setAnimationLoop(zeit => {
   steuerung.update();
+  ruecke(); sagDrehung();
   spiele(zeit);
   if (leben) {
     const schlag = (zeit / 850) % 1;
@@ -567,6 +578,48 @@ renderer.setAnimationLoop(zeit => {
   renderer.render(szene, kamera);
 });
 
+// ---------- Drehen: Tasten, Gewähltes in die Mitte, gemeinsam mit anderen Apps ----------
+// Blick = Richtung vom Ziel zur Kamera, in Körper-Koordinaten (x links, y oben, z vorn). Cube Swap rechnet genauso.
+let selbstGedreht = false, gesendet = '', verbunden = null, mitteAb = 0;
+const blickRichtung = () => kamera.position.clone().sub(steuerung.target).normalize().toArray().map(x => +x.toFixed(4));
+function sagDrehung() {
+  if (!DRIN || !selbstGedreht) return;
+  const b = blickRichtung(), k = b.join();
+  if (k !== gesendet) { gesendet = k; verbunden = b; anSeite('gedreht', { blick:b }); }
+}
+addEventListener('message', ev => {
+  if (!DRIN || ev.source !== parent || ev.data?.method !== 'drehe') return;
+  const b = ev.data.params?.blick;
+  verbunden = Array.isArray(b) && b.length === 3 && b.every(Number.isFinite) ? b : null;
+  if (!verbunden) return;
+  selbstGedreht = false; steuerung._sphericalDelta.set(0, 0, 0);
+  const d = kamera.position.distanceTo(steuerung.target);
+  kamera.position.set(...verbunden).normalize().multiplyScalar(d).add(steuerung.target);
+  steuerung.update(); gesendet = blickRichtung().join(); neu();
+});
+// Angetipptes rückt in die Mitte, dann dreht sich alles darum
+function ruecke() {
+  if (!mitteAb || performance.now() < mitteAb) return;
+  if (!gewaehlt) { mitteAb = 0; return; }
+  const m = kastenVon(gewaehlt).getCenter(new THREE.Vector3());
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 6 : 60, unten = $(breit.matches && !kleinDrin() && !nurBild() ? '.leiste' : '#karte').getBoundingClientRect().top - 10;
+  m.y -= (H / 2 - (oben + Math.min(H, unten)) / 2) / H * 2 * kamera.position.distanceTo(steuerung.target) * Math.tan(rad(16));
+  const weg = m.sub(steuerung.target);
+  if (weg.length() < .05) mitteAb = 0; else weg.multiplyScalar(.18);
+  steuerung.target.add(weg); kamera.position.add(weg); neu();
+}
+// Pfeiltasten drehen, + und - zoomen, wie in Cube Swap
+addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) || ev.target.closest?.('dialog, .hb-blatt')) return;
+  const pfeil = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[ev.key], zoom = { '+':.92, '=':.92, '-':1.08 }[ev.key];
+  if (!pfeil && !zoom) return;
+  ev.preventDefault();
+  const s = new THREE.Spherical().setFromVector3(kamera.position.clone().sub(steuerung.target));
+  if (pfeil) { s.theta -= pfeil[0] * .09; s.phi -= pfeil[1] * .09; s.makeSafe(); selbstGedreht = true; }
+  else s.radius = Math.min(steuerung.maxDistance, Math.max(steuerung.minDistance, s.radius * zoom));
+  kamera.position.setFromSpherical(s).add(steuerung.target); steuerung.update(); neu();
+});
+
 // ---------- Link von außen ----------
 // #s=skeletal-system/femur zeigt das Teil zu einem Eintrag der Lern-App (modelle/verweise.json aus build/verweise.mjs)
 let verweise, sprung = 0;
@@ -576,7 +629,7 @@ async function vonLink(ev) {
     const n = ++sprung; if (!ev) return;
     waehle(null); verlasse(); modus(null); schliesseBlaetter(); groesse(); weg.clear(); nur = null; filtereAlle();
     await Promise.all(EBENEN.map(([id]) => zeige(id, id === 'skelett')));
-    return n === sprung ? blick() : undefined;
+    return n === sprung ? blick(verbunden ?? undefined) : undefined;
   }
   let key = roh; try { key = decodeURIComponent(roh); } catch {}
   return zeigeEintrag(key);
@@ -597,7 +650,8 @@ async function zeigeEintrag(key) {
   if (!teile.length) return; // nicht geladen, zeige() hat es gemeldet
   weg.clear(); nur = null; filtereAlle();
   waehle(teile[0].e, teile[0].nr, teile, name); imKasten(key); durchblick.value = 1;
-  rahme([.15, 0, vonHinten(teile) ? -1 : 1]);
+  selbstGedreht = false; rahme(verbunden ?? [.15, 0, vonHinten(teile) ? -1 : 1]); // gemeinsam gedreht: derselbe Blick wie drüben
+  if (!verbunden) { selbstGedreht = true; gesendet = ''; } // noch keiner: Dieser gilt dann auch für die anderen
 }
 // Die gewählten Teile zwischen Kopfzeile und Infokarte einpassen
 function rahme(richtung) {
@@ -691,5 +745,5 @@ blick();
 await zeige('skelett', true);
 await vonLink();
 $('#laden').hidden = true;
-anSeite('bereit');
+anSeite('bereit', { dreht:true });
 window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
