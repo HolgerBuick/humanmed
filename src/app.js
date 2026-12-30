@@ -404,7 +404,7 @@ const ladeRegister = () => register ??= Promise.all([json('namen.json'), json('s
   ...Object.entries(worte).map(([key, andere]) => ({ key, name:liste[key][0], ebene:Object.keys(liste[key][1])[0], namen:[liste[key][0], ...andere] })),
   ...Object.entries(namen).flatMap(([id, l]) => { const weg = new Set(ohne[id]); return l.flatMap(([en, la, s], nr) => { if (weg.has(nr)) return []; const x = { id, nr, t:{ en, la, s } }; return { ...x, name:fundName(x), ebene:id, namen:[fundName(x), la, en] }; }); }),
 ], x => x.namen)).catch(f => { register = verweise = null; throw f; });
-window.hbSuche = async text => (await ladeRegister())(text).map(({ ding:x, guete, auch }) => ({ name:x.name, text:ebeneName(x.ebene), id:x.key, guete, auch,
+window.hbSuche = async text => (await ladeRegister())(text).map(({ ding:x, guete, auch }) => ({ name:x.name, text:x.ebene ? ebeneName(x.ebene) : 'Gangbild', id:x.key, guete, auch,
   tu:async () => { if (!x.key) return nimmFund(x.id, x.nr); const n = sprung + 1; await zeigeEintrag(x.key); if (n === sprung) sagKey(x.key); } }));
 window.hbSuche.alles = true;
 async function nimmFund(id, nr) {
@@ -559,7 +559,8 @@ function modus(art) {
   if (!l) { for (const s of ['links','rechts']) Object.assign(haltung[s], leer()); stelle(); zeigeRegler(); }
   $('#spieler').hidden = !l; $('#hand').hidden = art !== 'selbst'; $('#ruhe').hidden = !l;
   $('#krank').hidden = !l?.krankheit;
-  if (l?.krankheit) { $('#kZeichen').textContent = l.krankheit.zeichen; $('#kBei').textContent = 'Kommt vor bei: ' + l.krankheit.bei + '.'; $('#kHerkunft').textContent = (l.krankheit.herkunft ?? 'Nachgestellt nach der Lehrbuch-Beschreibung, nicht an Patienten aufgezeichnet.') + ' Nicht zur Diagnose.'; }
+  if (l?.krankheit) { $('#kZeichen').textContent = l.krankheit.zeichen; $('#kBei').textContent = 'Kommt vor bei: ' + l.krankheit.bei + '.'; $('#kHerkunft').textContent = (l.krankheit.herkunft ?? 'Nachgestellt nach der Lehrbuch-Beschreibung, nicht an Patienten aufgezeichnet.') + ' Nicht zur Diagnose.';
+    $('#kLesen').hidden = DRIN; $('#kLesen').href = 'https://holgerbuick.github.io/baukasten/?apps=bibliothek,humanmed#' + l.krankheit.eintraege[0]; }
   $('#wahl').hidden = !art; $('#laufName').textContent = l ? l.name : 'Selbst bewegen';
   $('#bewegen').classList.toggle('zu', !!art); // schmaler Bildschirm: Liste einklappen, damit der Körper Platz hat
   $('#selbst').setAttribute('aria-pressed', art === 'selbst');
@@ -575,7 +576,11 @@ $('#tempo').onclick = () => { tempo = (tempo + 1) % TEMPO.length; $('#tempo').te
 $('#stand').oninput = ev => { halte(true); blende = 1; stand = Math.min(.9999, ev.target.value / 1000); stelleBild(); };
 $('#laeufe').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-lauf]'); if (!b) return;
-  modus(b.getAttribute('aria-pressed') === 'true' ? null : (await holeBewegungen())[b.dataset.lauf]);
+  const l = b.getAttribute('aria-pressed') === 'true' ? null : (await holeBewegungen())[b.dataset.lauf];
+  sprung++; modus(l);
+  // Zu einer Krankheit gehört ihr Eintrag: Im Baukasten zeigt ihn die Bibliothek, allein führen die Knöpfe dorthin
+  const key = l?.krankheit?.eintraege[0];
+  if (!DRIN) imKasten(key); else if (key) sagKey(key);
 });
 async function zeigeLaeufe() {
   if ($('[data-lauf]')) return;
@@ -656,7 +661,8 @@ async function zeigeEintrag(key) {
   if (n !== sprung) return;
   waehle(null);
   if (!Object.hasOwn(liste, key)) return melde('Dazu gibt es noch nichts im 3D-Modell.', 5000);
-  const [name, wo] = liste[key];
+  const [name, wo, , gang] = liste[key];
+  if (gang) return zeigeGang(n, gang);
   verlasse(); modus(null); schliesseBlaetter(); groesse();
   // Das Skelett bleibt als Orientierung, sonst nur, was zum Ziel gehört
   await Promise.all(EBENEN.map(([id]) => zeige(id, id in wo || id === 'skelett')));
@@ -668,6 +674,17 @@ async function zeigeEintrag(key) {
   waehle(teile[0].e, teile[0].nr, teile, name); imKasten(key); vonAussen = true;
   selbstGedreht = false; rahme(verbunden ?? [.15, 0, vonHinten(teile) ? -1 : 1]); // gemeinsam gedreht: derselbe Blick wie drüben
   if (!verbunden) { selbstGedreht = true; gesendet = ''; } // noch keiner: Dieser gilt dann auch für die anderen
+}
+// Eine Krankheit mit Gangbild: Das Skelett geht es vor; die Liste unter „Bewegen“ steht dabei offen
+async function zeigeGang(n, id) {
+  verlasse(); modus(null); schliesseBlaetter(); groesse(); weg.clear(); nur = null; filtereAlle();
+  await Promise.all(EBENEN.map(([e]) => zeige(e, e === 'skelett')));
+  if (n !== sprung) return;
+  if ($('#bewegen').hidden) $('.leiste [data-blatt="bewegen"]').click();
+  await zeigeLaeufe();
+  const l = (await holeBewegungen())[id];
+  if (n !== sprung || !l) return;
+  modus(l); imKasten(l.krankheit.eintraege[0]);
 }
 // Die gewählten Teile zwischen Kopfzeile und Infokarte einpassen
 function rahme(richtung) {

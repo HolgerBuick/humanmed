@@ -116,6 +116,48 @@ export function gangbild(art, gehen, G, weltlage, SOHLE) {
         w.rumpf(9 + 5 * Math.sin(3 * a), 9 * Math.sin(2 * a) + 4 * Math.sin(5 * a + 2), 6 * Math.sin(4 * a));
         w.arme(x => { for (const s of [1, -1]) { x.seit(s, 26 + 10 * Math.sin(3 * a + 2 * s)); x.nachVorn(s, 8 * Math.sin(5 * a + s)); } });
     } },
+    // unwillkürliche, ungleiche Bewegungen an Armen, Rumpf, Kopf und Beinen; jeder der drei Schritte anders
+    chorea:{ dauer:4.8, schritte:3, zeit:t => rest(3 * t + .12 * Math.sin(2 * Math.PI * t + 2) + .05 * Math.sin(8 * Math.PI * t)),
+      je(w, f, t) {
+        const a = 2 * Math.PI * t, zuck = (ab, breit) => Math.exp(-(((rest(t - ab + .5) - .5) / breit) ** 2)); // kurzer Ruck um die Stelle ab
+        for (const s of [1, -1]) { w.spreize(s, 4 + 7 * zuck(s > 0 ? .23 : .71, .05)); w.knie(s, x => x + 22 * zuck(s > 0 ? .55 : .08, .04)); }
+        w.rumpf(4 + 14 * zuck(.4, .06) - 10 * zuck(.86, .05), 10 * Math.sin(2 * a) * Math.sin(a + 1), 14 * Math.sin(3 * a + 1));
+        w.kopf(16 * zuck(.15, .05) - 14 * zuck(.63, .04) + 6 * Math.sin(5 * a));
+        w.arme(x => { for (const s of [1, -1]) {
+          x.seit(s, 8 + 40 * zuck(s > 0 ? .32 : .77, .06)); x.nachVorn(s, 12 * Math.sin(3 * a + 2 * s) + 45 * zuck(s > 0 ? .68 : .2, .05));
+          x.ellbogen(s, 30 + 50 * zuck(s > 0 ? .08 : .52, .06)); x.hand(s, 30 * Math.sin(7 * a + s));
+        } });
+    } },
+    // kurze, flache, breite Schritte: Die Füße lösen sich kaum vom Boden
+    magnet:{ dauer:1.3, je(w, f) {
+      for (const s of [1, -1]) {
+        w.huefte(s, x => x * .38 + 8); w.knie(s, x => x * .3 + 10); w.fuss(s, x => x * .2); w.spreize(s, 8); w.einwaerts(s, -10);
+      }
+      w.rumpf(8); w.kopf(6);
+      w.arme(a => { for (const s of [1, -1]) { a.daempfe(s, .5); a.seit(s, 8); } });
+    } },
+    // hoch gehobene, auf den Boden geschlagene Füße, breit, der Blick sucht den Boden
+    stampf:{ dauer:1.25, je(w, f) {
+      for (const [s, r] of [[1, f], [-1, rest(f + .5)]]) {
+        const schwung = buckel(r, .6, 1), schlag = fenster(r, .8, .93, .05);
+        w.huefte(s, x => x + 24 * schwung); w.knie(s, x => x + 26 * schwung);
+        w.fuss(s, x => x + 10 * schlag); w.spreize(s, 7);
+      }
+      w.rumpf(12); w.kopf(30);
+      w.arme(a => { for (const s of [1, -1]) a.seit(s, 16); });
+    } },
+    // Duchenne-Hinken: Der Oberkörper legt sich beim Stehen rechts über das kranke Bein
+    duchenne:{ dauer:1.3, je(w, f) {
+      const stand = fenster(rest(f + .5), .05, .52, .12);
+      w.rumpf(0, 20 * stand); w.kopf(0); w.beckenKippt(-3 * stand);
+      w.arme(a => a.seit(-1, 10 * stand));
+    } },
+    // Kniestrecker rechts schwach: Das Standbein bleibt durchgedrückt, der Oberkörper geht nach vorn
+    quadrizeps:{ dauer:1.35, je(w, f) {
+      const stand = fenster(rest(f + .5), .02, .5, .1);
+      w.knie(-1, x => x * (1 - stand) - 5 * stand);
+      w.rumpf(16 * stand); w.kopf(-4 * stand);
+    } },
   };
 
   const m = MUSTER[art]; if (!m) throw new Error('unbekanntes Gangbild ' + art);

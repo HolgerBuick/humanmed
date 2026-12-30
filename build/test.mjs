@@ -51,7 +51,7 @@ for (let y = 150; y < 600 && !getroffen; y += 12) { await s.mouse.click(195, y);
 assert.ok(getroffen, 'Antippen findet nichts'); assert.equal(await s.evaluate(() => location.hash), '', 'Allein bleibt die Adresse, wie sie ist');
 await s.click('#kZu'); await s.click('[data-blatt="bewegen"]');
 await s.waitForSelector('[data-lauf]');
-assert.equal(await s.locator('[data-lauf]').count(), 29);
+assert.equal(await s.locator('[data-lauf]').count(), 34);
 await erreichbar(s, '[data-lauf], .leiste button');
 await frei();
 const ruhe = await lage(); assert.equal(JSON.parse(ruhe).length, 33);
@@ -97,7 +97,7 @@ await Promise.all([['mousePressed', 0, 1], ['mouseReleased', .04, 1], ['mousePre
   cdp.send('Input.dispatchMouseEvent', { type, x:stirn[0], y:stirn[1], button:'left', clickCount, timestamp:jetzt + dt })));
 await s.waitForFunction(() => humanmed.ort?.def.id === 'kopf' && humanmed.ort.rahmen, null, { timeout:20000 }); await s.click('#zurueck');
 };
-// alle 29 Bewegungen, auf drei Fenster verteilt; zusammen bewegen sie jedes der 33 Gelenke (geprüft ganz unten)
+// alle 34 Bewegungen, auf drei Fenster verteilt; zusammen bewegen sie jedes der 33 Gelenke (geprüft ganz unten)
 const bewegt = new Set();
 for (const i of [0, 1, 2]) teile['Bewegungen' + (i + 1)] = async ({ s, lage, frei }) => {
 await s.click('[data-blatt="bewegen"]'); await s.waitForSelector('[data-lauf]');
@@ -180,7 +180,8 @@ for (const quatsch of ['gibt/es_nicht', 'constructor', '%E0%A4%A']) { assert.dee
 // Jeder Verweis zeigt auf vorhandene Teile und passt ins Bild
 assert.deepEqual(await s.evaluate(async () => {
   const schlecht = [], V = await (await fetch('modelle/verweise.json')).json(), v = humanmed.steuerung.target.clone();
-  for (const [key, [, wo]] of Object.entries(V)) {
+  for (const [key, [, wo, , gang]] of Object.entries(V)) {
+    if (gang) continue; // Krankheiten mit Gangbild, gleich darunter
     history.replaceState(null, '', '#s=' + key); await humanmed.vonLink();
     const l = humanmed.gewaehlt, k = humanmed.steuerung.object, unten = document.querySelector('#karte').getBoundingClientRect().top; k.updateMatrixWorld();
     const passt = l?.length === Object.values(wo).flat().length && l.every(({ e, nr }) => { const b = e.teile[nr].box; b.getCenter(v).project(k);
@@ -189,6 +190,12 @@ assert.deepEqual(await s.evaluate(async () => {
   }
   return schlecht;
 }), []);
+// Eine Krankheit aus der Bibliothek: Ihr Gang läuft, die Liste steht offen, die Knöpfe führen zum Eintrag
+await s.evaluate(() => { history.replaceState(null, '', '#s=common-diseases/parkinson'); return humanmed.vonLink(); });
+assert.equal(await s.locator('#laufName').innerText(), 'Parkinson-Gang'); assert.equal(await s.locator('[data-lauf="parkinson"]').getAttribute('aria-pressed'), 'true');
+assert.match(await s.locator('#kLesen').getAttribute('href'), /apps=bibliothek,humanmed#common-diseases\/parkinson$/);
+assert.match(await s.locator('#kKasten').getAttribute('href'), /apps=humanmed#common-diseases\/parkinson$/);
+await s.click('[data-blatt="bewegen"]');
 // Wer im geöffneten Link neu startet, landet wieder dort; ohne Link beginnt alles wie immer
 await s.goto(url + '#s=skeletal-system/skull'); await s.reload(); await bereit(); assert.match(await s.locator('#kName').innerText(), /Schädel/); assert.match(await s.locator('#kKasten:visible').getAttribute('href'), /baukasten\/\?apps=humanmed#skeletal-system\/skull$/);
 await s.locator('#kNur').click(); await s.locator('#kZu').click(); assert.equal(await s.locator('#kKasten:visible').getAttribute('href'), 'https://holgerbuick.github.io/baukasten/?apps=humanmed');

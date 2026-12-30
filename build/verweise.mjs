@@ -167,12 +167,20 @@ const fertig = Object.fromEntries(Object.keys(alles).sort().map(key => { const [
   const tippen = {}; for (const m of [ungefaehr[key], eigen[key]]) for (const [ebene, l] of Object.entries(m ?? {})) tippen[ebene] = [...tippen[ebene] ?? [], ...l].sort((a, b) => a - b);
   const gleich = Object.keys(tippen).length === Object.keys(alles[key]).length && Object.entries(alles[key]).every(([ebene, l]) => String(tippen[ebene]) === String(l));
   return [key, [daten[d].de.get(id).name, alles[key], ...gleich ? [] : [tippen]]]; }));
+// Krankheiten mit einem Gangbild (build/bewegungen.json): Ihr Eintrag zeigt die Bewegung statt einzelner Teile: [Name, {}, {}, Bewegung]
+const krank = { de:new Map(lies(`${REGAL}/de/common-diseases.json`).nodes.map(n => [n.id, n])), en:new Map(lies(`${REGAL}/common-diseases.json`).nodes.map(n => [n.id, n])) };
+const gaenge = {};
+for (const g of lies('build/bewegungen.json')) for (const key of g.krankheit ? g.krankheit.eintraege : []) {
+  const id = key.split('/')[1], n = krank.de.get(id);
+  if (!n || gaenge[key]) throw new Error(`Gangbild ${g.id}: ${key} fehlt im Regal oder hat schon ein Gangbild`);
+  gaenge[key] = g; fertig[key] = [n.name, {}, {}, g.id];
+}
 writeFileSync('modelle/verweise.json', JSON.stringify(fertig));
 // Die anderen Namen stehen in den Büchern (englisch, deutsche und englische weitere); dazu, wie das eigene Teil im Modell heißt
 const namen = lies('modelle/namen.json'), ohne = {};
-const worte = Object.fromEntries(Object.keys(fertig).map(key => { const [d, id] = key.split('/'), de = daten[d].de.get(id), en = daten[d].en.get(id);
+const worte = Object.fromEntries(Object.keys(fertig).map(key => { const [d, id] = key.split('/'), buch = gaenge[key] ? krank : daten[d], de = buch.de.get(id), en = buch.en.get(id);
   const modell = Object.entries(eigen[key] ?? {}).flatMap(([ebene, l]) => { (ohne[ebene] ??= []).push(...l); return l.flatMap(nr => { const [e, la] = namen[ebene][nr]; return [DE[e.toLowerCase()], la, e]; }); });
-  return [key, [...new Set([en.name, ...de.synonyms ?? [], ...en.synonyms ?? [], ...modell])].filter(n => n && n !== de.name)]; }));
+  return [key, [...new Set([en.name, ...de.synonyms ?? [], ...en.synonyms ?? [], ...gaenge[key] ? [gaenge[key].name] : [], ...modell])].filter(n => n && n !== de.name)]; }));
 for (const [ebene, l] of Object.entries(namen)) l.forEach((teil, nr) => { if (hilfe(teil)) (ohne[ebene] ??= []).push(nr); });
 for (const l of Object.values(ohne)) l.sort((a, b) => a - b);
 writeFileSync('modelle/suchworte.json', JSON.stringify({ worte, ohne }));
