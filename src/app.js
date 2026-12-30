@@ -55,7 +55,7 @@ function groesse() {
   const h = !feld || breit.matches || kleinDrin() || nurBild() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
-  steuerung.rotateSpeed = .006 * h / (2 * Math.PI); // gleich schnell wie Cube Swap: je Bildpunkt derselbe Winkel
+  steuerung.rotateSpeed = .008 * h / (2 * Math.PI); // gleich schnell wie Cube Swap: je Bildpunkt derselbe Winkel
   knotenPx.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(16)) / h;
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); neu();
 }
@@ -350,22 +350,27 @@ function heran(liste) {
   blick(kamera.position.clone().sub(steuerung.target).toArray(), kasten.getCenter(new THREE.Vector3()).toArray(), Math.max(ort ? 6 : 28, r * 2.6));
 }
 
-// Antippen: Ein Pixel unter dem Finger wird mit Kennfarben statt Licht gezeichnet.
-const ziel = new THREE.WebGLRenderTarget(1, 1);
+// Antippen: Ein kleines Feld unter dem Finger wird mit Kennfarben statt Licht gezeichnet; es zählt der Bildpunkt, der der Mitte am nächsten ist.
+// So trifft man auch dünne Gefäße und Nerven, ohne genau zu zielen.
+const NAH = 7, FELD = 2 * NAH + 1, ziel = new THREE.WebGLRenderTarget(FELD, FELD);
 function treffer(x, y) {
   const sichtbar = alleTeile().filter(e => e.mesh.visible);
   const fest = e => e.id !== 'haut' && deckVon(e.id) >= 40, hatFeste = sichtbar.some(fest);
   const vorher = sichtbar.map(e => [e.mesh.material.transparent, e.mesh.material.depthWrite, e.mesh.visible]);
   sichtbar.forEach(e => { const m = e.mesh.material; if (hatFeste && !fest(e)) e.mesh.visible = false; m.transparent = false; m.depthWrite = true; });
   auswahlModus.value = 1;
+  const glas = sichtbar.flatMap(e => e.glas).filter(g => g.visible); glas.forEach(g => { g.visible = false; }); // das Glas zählt nicht und kostet nur Zeit
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
-  kamera.setViewOffset(w, h, x, y, 1, 1);
+  kamera.setViewOffset(w, h, x - NAH, y - NAH, FELD, FELD);
   renderer.setRenderTarget(ziel); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(szene, kamera);
-  const p = new Uint8Array(4); renderer.readRenderTargetPixels(ziel, 0, 0, 1, 1, p);
+  const punkte = new Uint8Array(4 * FELD * FELD); renderer.readRenderTargetPixels(ziel, 0, 0, FELD, FELD, punkte);
+  let p = null, naechster = Infinity;
+  for (let i = 0; i < FELD * FELD; i++) { const d = (i % FELD - NAH) ** 2 + (Math.floor(i / FELD) - NAH) ** 2; if (punkte[4*i+2] && d < naechster) { naechster = d; p = punkte.subarray(4*i, 4*i+4); } }
+  glas.forEach(g => { g.visible = true; });
   renderer.setRenderTarget(null); kamera.clearViewOffset(); auswahlModus.value = 0;
   sichtbar.forEach((e, i) => { const m = e.mesh.material; [m.transparent, m.depthWrite, e.mesh.visible] = vorher[i]; });
   neu();
-  return p[2] ? { e:ebenen[EBENEN[p[2]-1][0]], nr:p[0] + 256 * p[1] } : null;
+  return p ? { e:ebenen[EBENEN[p[2]-1][0]], nr:p[0] + 256 * p[1] } : null;
 }
 let start = null, finger = 0, letzter = null; // letzter: das vorige Antippen, für Doppeltippen
 // Geht das Loslassen eines Fingers verloren (Anruf, Systemgeste), zählte der nächste als zweiter und Drehen ginge nicht mehr.
@@ -381,7 +386,7 @@ addEventListener('pointercancel', () => { finger = 0; start = null; });
 addEventListener('pointerup', ev => {
   finger = Math.max(0, finger - 1);
   if (!start || ev.target !== renderer.domElement) return;
-  if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 8 && ev.timeStamp - start[2] < 500) {
+  if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < (ev.pointerType === 'touch' ? 14 : 8) && ev.timeStamp - start[2] < 600) { // ein Finger wackelt beim Tippen
     const t = treffer(ev.clientX, ev.clientY), zeit = ev.timeStamp; // Zeit des Tippens, nicht des Rechnens: langsame Geräte
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
