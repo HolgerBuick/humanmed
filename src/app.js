@@ -323,7 +323,7 @@ function waehle(e, nr, gruppe = [{ e, nr }], name) {
   $('#kEnglisch').textContent = gleich && t.en !== h ? t.en : '';
   $('#kSystem').textContent = EBENEN[e.nr][1] + (t.schema ? ' · vereinfacht eingezeichnet' : '');
   const o = ortFuer(e.id, t, ort?.def.id);
-  $('#kOrt').hidden = !o; $('#kOrt').textContent = o ? `🔍 ${o.ort.name} einzeln ansehen` : '';
+  $('#kOrt').hidden = !o; if (o) hbZeige($('#kOrt'), 'suchen', `${o.ort.name} einzeln ansehen`);
   $('#kOrt').onclick = () => oeffne(o.ort, o.s); imKasten(); // der Eintrag dazu kommt nach, wenn er feststeht
 }
 const kennungen = liste => liste.map(x => kennung(x.e, x.nr));
@@ -542,7 +542,7 @@ function spiele(zeit) {
   if (spielt) { stand = (stand + dt * TEMPO[tempo][0] / lauf.dauer) % 1; $('#stand').value = stand * 1000; }
   stelleBild();
 }
-function halte(an) { spielt = !an; $('#halt').textContent = an ? '▶' : '⏸'; $('#halt').setAttribute('aria-label', an ? 'Abspielen' : 'Anhalten'); }
+function halte(an) { spielt = !an; hbZeige($('#halt'), an ? 'start' : 'pause'); $('#halt').setAttribute('aria-label', an ? 'Abspielen' : 'Anhalten'); }
 // art: null = Grundstellung, 'selbst' oder eine Bewegung
 function modus(art) {
   const l = typeof art === 'object' ? art : null, hatte = lauf;

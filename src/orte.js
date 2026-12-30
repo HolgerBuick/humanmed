@@ -24,7 +24,7 @@ const glied = (extra = []) => [
   { name:'Adern und Nerven', teile:{ skelett:true, kreislauf:true, nerven:true }, deck:{ skelett:35 } }, ...extra];
 
 export const ORTE = [
-  { id:'kopf', name:'Kopf und Gehirn', kurz:'🧠 Kopf und Gehirn', box:[[-10,148.5,-13],[10,175,14]], gelenke:[3], szenen:[
+  { id:'kopf', name:'Kopf und Gehirn', kurz:'<hb-z n="gehirn"></hb-z> Kopf und Gehirn', box:[[-10,148.5,-13],[10,175,14]], gelenke:[3], szenen:[
     { name:'Schädel mit Gehirn', teile:{ skelett:true, nerven:true }, ohne:/spinal|lacrimal|vertebra|atlas|axis|cartilage of|thyroid|arytenoid|cricoid|corniculate|fascicul|sympath/i, deck:{ skelett:25 }, blick:[.8,.25,1] },
     { name:'Schädel offen', teile:{ skelett:true, nerven:true }, ohne:/parietal bone|frontal bone|spinal|vertebra|atlas|axis|thyroid|arytenoid|cricoid|corniculate|fascicul|sympath|cerebri/i, blick:[.8,.5,1] },
     { name:'Schädel', teile:{ skelett:true }, ohne:/vertebra|atlas|axis|thyroid|arytenoid|cricoid|corniculate/i, blick:[.7,.15,1] },
@@ -34,28 +34,28 @@ export const ORTE = [
     { name:'Hirnnerven', teile:{ skelett:true, nerven:oder(NERV, STAMM, AUGE, OHR) }, ohne:/nucleus|vertebra|atlas|axis|thyroid|arytenoid|cricoid|corniculate/i, deck:{ skelett:15 }, blick:[1,.1,.7] },
     { name:'Muskeln', teile:{ skelett:true, muskeln:true, nerven:AUGE }, blick:[.6,.05,1] },
     { name:'Adern', teile:{ skelett:true, kreislauf:true }, deck:{ skelett:25 }, blick:[.9,.1,.7] }] },
-  { id:'auge', name:'Auge', kurz:'👁 Auge', seitig:true, box:[[.3,156.8,-1],[6,161.6,9]], szenen:[
+  { id:'auge', name:'Auge', kurz:'<hb-z n="auge"></hb-z> Auge', seitig:true, box:[[.3,156.8,-1],[6,161.6,9]], szenen:[
     { name:'Augapfel', teile:{ nerven:oder(AUGE, /^optic nerve/) }, ohne:/suspensory|cornea|anterior (segment|chamber)/i, blick:[.5,.15,1] },
     { name:'Innen', teile:{ nerven:/cornea|^iris|^lens$|retina|zonular|^optic nerve/i }, blick:[1,.1,.25], weit:.6 },
     { name:'Augenmuskeln', teile:{ muskeln:/rectus|oblique|levator palpebrae|tendinous/i, nerven:oder(AUGE, /^optic nerve/) }, ohne:/suspensory|cornea|anterior (segment|chamber)/i, blick:[1,.35,.6] },
     { name:'In der Augenhöhle', teile:{ skelett:true, nerven:oder(AUGE, /^optic nerve|lacrimal/) }, ohne:/suspensory|cornea|anterior (segment|chamber)/i, deck:{ skelett:40 }, blick:[.4,.1,1] }] },
-  { id:'ohr', name:'Ohr', kurz:'👂 Ohr', seitig:true, box:[[1,154.5,-4.5],[10,162.5,4]], szenen:[
+  { id:'ohr', name:'Ohr', kurz:'<hb-z n="ohr"></hb-z> Ohr', seitig:true, box:[[1,154.5,-4.5],[10,162.5,4]], szenen:[
     { name:'Mittel- und Innenohr', teile:{ skelett:/incus|malleus|stapes/i, nerven:oder(OHR, /^(cochlear|vestibular|vestibulocochlear) nerve/) }, blick:[.5,.2,1] },
     { name:'Gehörknöchelchen', teile:{ skelett:/incus|malleus|stapes/i, nerven:/tympanic/i }, blick:[.3,.1,1], weit:.5 },
     { name:'Im Schläfenbein', teile:{ skelett:/incus|malleus|stapes|temporal bone/i, nerven:OHR }, deck:{ skelett:35 }, blick:[1,.1,.3] },
     { name:'Mit Ohrmuschel', teile:{ skelett:/incus|malleus|stapes/i, nerven:OHR, haut:/auric|scaph|tragus|helix|concha|intertragic/i }, deck:{ haut:100 }, blick:[1,.1,.6] }] },
-  { id:'mund', name:'Mund und Rachen', kurz:'👄 Mund und Rachen', box:[[-6,146,-3],[6,158.5,11]], szenen:[
+  { id:'mund', name:'Mund und Rachen', kurz:'<hb-z n="mund"></hb-z> Mund und Rachen', box:[[-6,146,-3],[6,158.5,11]], szenen:[
     { name:'Zähne und Zunge', teile:{ skelett:oder(ZAHN, /mandible|maxilla/), organe:/tongue|palate|gingiva/i }, ohne:/gingiva/i, deck:{ skelett:100 }, blick:[.5,.2,1] },
     { name:'Zähne', teile:{ skelett:ZAHN }, blick:[.5,.1,1] },
     { name:'Zunge und Rachen', teile:{ organe:/tongue|palate|pharynx|epiglottis|nasal cavity/i }, blick:[1,.1,.4] },
     { name:'Speicheldrüsen', teile:{ skelett:/mandible|incisor|canine|molar/i, organe:/parotid|submandibular|sublingual|tongue/i }, blick:[1,.05,.7] }] },
-  { id:'herz', name:'Herz', kurz:'🫀 Herz', streng:true, box:[[-5,122,-5],[10,140,9.5]], szenen:[
+  { id:'herz', name:'Herz', kurz:'<hb-z n="herz"></hb-z> Herz', streng:true, box:[[-5,122,-5],[10,140,9.5]], szenen:[
     { name:'Ganzes Herz', teile:{ kreislauf:oder(KAMMER, KRANZ, STAMMGEFAESS) }, blick:[.1,.1,1] },
     { name:'Durchsichtig', teile:{ kreislauf:oder(KAMMER, KLAPPE) }, deck:{ kreislauf:35 }, blick:[.1,.1,1] },
     { name:'Klappen', teile:{ kreislauf:KLAPPE }, blick:[.2,.7,1] },
     { name:'Kranzgefäße', teile:{ kreislauf:KRANZ }, blick:[.1,.1,1] },
     { name:'Im Brustkorb', teile:{ kreislauf:oder(KAMMER, KRANZ, STAMMGEFAESS), skelett:true }, deck:{ skelett:25 }, blick:[.2,.1,1] }] },
-  { id:'lunge', name:'Brustkorb und Lunge', kurz:'🫁 Brustkorb und Lunge', box:[[-18,112,-15],[18,150,13]], streng:true, szenen:[
+  { id:'lunge', name:'Brustkorb und Lunge', kurz:'<hb-z n="lunge"></hb-z> Brustkorb und Lunge', box:[[-18,112,-15],[18,150,13]], streng:true, szenen:[
     { name:'Im Brustkorb', teile:{ skelett:/rib|sternum|costal|xiphoid|vertebra t/i, organe:/lung$|trachea/i }, deck:{ skelett:35 }, blick:[.3,.1,1] },
     { name:'Lunge', teile:{ organe:/lung$|trachea/i }, blick:[.2,.1,1] },
     { name:'Bronchien', teile:{ organe:/bronch|trachea/i }, blick:[0,.05,1] },
@@ -70,15 +70,15 @@ export const ORTE = [
     { name:'Knochen', teile:{ skelett:true } }, { name:'Bänder', teile:{ skelett:true, baender:true } },
     { name:'Organe', teile:{ skelett:true, organe:/bladder$|prostate|seminal|ductus|testis|epididym|penis|urethra|ureter|sigmoid/i }, deck:{ skelett:35 } },
     { name:'Muskeln', teile:{ skelett:true, muskeln:true } }, { name:'Adern und Nerven', teile:{ skelett:true, kreislauf:true, nerven:true }, deck:{ skelett:35 } }] },
-  { id:'ruecken', name:'Wirbelsäule', kurz:'🦴 Wirbelsäule', box:[[-9,82,-16],[9,157,6]], streng:true, szenen:[
+  { id:'ruecken', name:'Wirbelsäule', kurz:'<hb-z n="knochen"></hb-z> Wirbelsäule', box:[[-9,82,-16],[9,157,6]], streng:true, szenen:[
     { name:'Wirbel', teile:{ skelett:WIRBEL }, blick:[1,.05,-.5] },
     { name:'Mit Bandscheiben', teile:{ skelett:WIRBEL, baender:/interverteb|longitudinal lig|ligamenta flava|interspin|supraspin|nuchal/i }, blick:[1,.05,-.5] },
     { name:'Mit Rückenmark', teile:{ skelett:WIRBEL, nerven:/spinal|fascicul|horn of|root of spinal/i }, ohne:/dura/i, deck:{ skelett:30 }, blick:[1,.05,-.5] }] },
   { id:'schulter', name:'Schulter', kurz:'Schulter', seitig:true, box:[[4,122,-15],[26,150,8]], streng:true, fremd:[3], szenen:glied() },
   { id:'ellbogen', name:'Ellenbogen', kurz:'Ellenbogen', seitig:true, box:[[15,100,-10],[31,121,6]], fremd:[0,1,2,3], szenen:glied() },
-  { id:'hand', name:'Hand', kurz:'✋ Hand', seitig:true, box:[[17,62,-8],[38,91,14]], gelenke:[6,9], szenen:glied() },
+  { id:'hand', name:'Hand', kurz:'<hb-z n="hand"></hb-z> Hand', seitig:true, box:[[17,62,-8],[38,91,14]], gelenke:[6,9], szenen:glied() },
   { id:'knie', name:'Knie', kurz:'Knie', seitig:true, box:[[1,33,-12],[17,58,8]], fremd:[13,14,15], szenen:glied().map(s => ({ ...s, blick:[.5,.1,1] })) },
-  { id:'fuss', name:'Fuß', kurz:'🦶 Fuß', seitig:true, box:[[1,-2,-13],[24,15,20]], gelenke:[12,15], szenen:glied().map(s => ({ ...s, blick:[1,.4,.5] })) }];
+  { id:'fuss', name:'Fuß', kurz:'<hb-z n="fuss"></hb-z> Fuß', seitig:true, box:[[1,-2,-13],[24,15,20]], gelenke:[12,15], szenen:glied().map(s => ({ ...s, blick:[1,.4,.5] })) }];
 
 export function boxVon(ort, s) { // s = -1: gespiegelt für rechts
   const [a, b] = ort.box;
