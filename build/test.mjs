@@ -230,7 +230,9 @@ const post = () => s.evaluate(() => post.splice(0)), tippe = async en => {
   await s.mouse.click(x, y); await s.waitForFunction(() => post.length); return post(); };
 await s.waitForFunction(() => post.length); assert.deepEqual(await post(), ['bereit']);
 await s.waitForTimeout(800);
+const stand = () => f.evaluate(() => humanmed.steuerung.target.toArray().map(Math.round)), davor = await stand();
 assert.deepEqual(await tippe('Femur'), ['gewaehlt skeletal-system/femur']); assert.equal(await f.locator('#kKasten').isHidden(), true);
+await s.waitForTimeout(900); assert.deepEqual(await stand(), davor, 'Angetipptes bleibt, wo es ist');
 await f.evaluate(() => { humanmed.steuerung.target.y -= 30; humanmed.steuerung.object.position.y -= 30; }); await s.waitForTimeout(500);
 assert.deepEqual(await tippe('Tibia'), ['gewaehlt skeletal-system/tibia']); assert.match(await f.locator('#kName').innerText(), /Schienbein/);
 await s.evaluate(u => document.querySelector('iframe').contentWindow.location.replace(u), url + '#s=skeletal-system/femur');

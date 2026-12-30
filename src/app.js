@@ -312,7 +312,7 @@ const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 function waehle(e, nr, gruppe = [{ e, nr }], name) {
   if (e) for (const id of ['bewegen','ebenen','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
-  gewaehlt = e ? gruppe : null; geist.value = e ? 1 : 0; vonAussen = false; mitteAb = 0;
+  gewaehlt = e ? gruppe : null; geist.value = e ? 1 : 0; vonAussen = false;
   for (const x of alleTeile()) for (const g of x.glas ?? []) g.visible = !!e;
   $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#ebenen').hidden;
   if (!e) return imKasten(); // nichts gewählt: der Knopf oben führt zum ganzen Körper
@@ -371,7 +371,7 @@ addEventListener('pointerdown', ev => {
   finger = 0; steuerung._pointers.length = 0; steuerung._pointerPositions = {};
   // Strg (am Mac ⌘) + Ziehen dreht, wie in Google Maps. OrbitControls kehrt bei gedrückter Taste Schieben in Drehen um.
   steuerung.mouseButtons.LEFT = ev.ctrlKey || ev.metaKey ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-  if (ev.target === renderer.domElement) { selbstGedreht = true; mitteAb = 0; }
+  if (ev.target === renderer.domElement) selbstGedreht = true;
 }, true);
 renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = finger === 1 ? [ev.clientX, ev.clientY, ev.timeStamp] : null; });
 addEventListener('pointercancel', () => { finger = 0; start = null; });
@@ -383,7 +383,7 @@ addEventListener('pointerup', ev => {
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
     if (o) oeffne(o.ort, o.s); else if (t || !DRIN) { // im Baukasten gilt das Gewählte für alle Apps: ein Tipp daneben nimmt es nicht weg
-      waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); mitteAb = performance.now() + 420; gesendet = ''; } } // erst nach der Frist fürs Doppeltippen rücken
+      waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); gesendet = ''; } } // nicht in die Mitte rücken: Man hat es ja vor sich; das tun nur die anderen Apps
   }
   start = null;
 });
@@ -580,7 +580,7 @@ $('#leben').onclick = () => { leben = !leben; $('#leben').setAttribute('aria-pre
 
 renderer.setAnimationLoop(zeit => {
   steuerung.update();
-  ruecke(); sagDrehung();
+  sagDrehung();
   spiele(zeit);
   if (leben) {
     const schlag = (zeit / 850) % 1;
@@ -593,9 +593,9 @@ renderer.setAnimationLoop(zeit => {
   renderer.render(szene, kamera);
 });
 
-// ---------- Drehen: Tasten, Gewähltes in die Mitte, gemeinsam mit anderen Apps ----------
+// ---------- Drehen: Tasten, gemeinsam mit anderen Apps ----------
 // Blick = Richtung vom Ziel zur Kamera, in Körper-Koordinaten (x links, y oben, z vorn). Cube Swap rechnet genauso.
-let selbstGedreht = false, gesendet = '', verbunden = null, mitteAb = 0;
+let selbstGedreht = false, gesendet = '', verbunden = null;
 const blickRichtung = () => kamera.position.clone().sub(steuerung.target).normalize().toArray().map(x => +x.toFixed(4));
 function sagDrehung() {
   if (!DRIN || !selbstGedreht) return;
@@ -612,17 +612,6 @@ addEventListener('message', ev => {
   kamera.position.set(...verbunden).normalize().multiplyScalar(d).add(steuerung.target);
   steuerung.update(); gesendet = blickRichtung().join(); neu();
 });
-// Angetipptes rückt in die Mitte, dann dreht sich alles darum
-function ruecke() {
-  if (!mitteAb || performance.now() < mitteAb) return;
-  if (!gewaehlt) { mitteAb = 0; return; }
-  const m = kastenVon(gewaehlt).getCenter(new THREE.Vector3());
-  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 6 : 60, unten = $(breit.matches && !kleinDrin() && !nurBild() ? '.leiste' : '#karte').getBoundingClientRect().top - 10;
-  m.y -= (H / 2 - (oben + Math.min(H, unten)) / 2) / H * 2 * kamera.position.distanceTo(steuerung.target) * Math.tan(rad(16));
-  const weg = m.sub(steuerung.target);
-  if (weg.length() < .05) mitteAb = 0; else weg.multiplyScalar(.18);
-  steuerung.target.add(weg); kamera.position.add(weg); neu();
-}
 // Pfeiltasten drehen, + und - zoomen, wie in Cube Swap
 addEventListener('keydown', ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) || ev.target.closest?.('dialog, .hb-blatt')) return;
