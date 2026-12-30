@@ -93,8 +93,8 @@ const TEILFARBEN = [[/^iris$/i, '#4a7f96'], [/^retina$/i, '#d9805f'], [/^cornea$
 // ---------- Ebenen ----------
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };
 const auswahlModus = { value:0 };
-const durchblick = { value:0 }; // 1: Hervorgehobenes scheint durch alles davor (nach einem Link von außen)
-const geist = { value:0 };      // 1: Etwas ist gewählt, alles andere wird durchsichtig (wie in Cube Swap, VERTRAG.md im Baukasten)
+let vonAussen = false; // Das Gewählte kam über einen Link: dann wird es auch nach einer neuen Größe wieder eingepasst
+const geist = { value:0 };      // 1: Etwas ist gewählt, alles andere wird zu Glas (VERTRAG.md im Baukasten)
 // Einzelansicht: Ausschnitt (von, bis) und Auseinanderziehen der Teile um eine Mitte
 const schnitt = { von:{ value:new THREE.Vector3(-999,-999,-999) }, bis:{ value:new THREE.Vector3(999,999,999) }, aus:{ value:0 }, mitte:{ value:new THREE.Vector3() } };
 const ebenen = {};
@@ -102,15 +102,16 @@ let deck = {};
 try { deck = JSON.parse(localStorage.getItem('humanmed-deckkraft')) || {}; } catch {}
 const deckVon = id => ort?.deck[id] ?? deck[id] ?? (id === 'haut' ? 35 : 100);
 
-function material(e) {
+// glas: der zweite Durchgang, der nur das nicht Gewählte zeichnet (unten, verglase)
+function material(e, glas = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62, metalness:0, side:THREE.DoubleSide });
   if (e.id === 'lymphe') m.defines.KNOTEN = 1;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uGeist:geist, uEbene:{ value:e.nr }, uDurch:durchblick, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte, uKnoten:knotenPx });
+    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uGeist:geist, uGlas:{ value:glas }, uEbene:{ value:e.nr }, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte, uKnoten:knotenPx });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float teil; attribute float regung; uniform sampler2D uStand; uniform float uHerz, uAtem; uniform vec3 uMitte;
-        uniform sampler2D uMitten; uniform float uAus; uniform vec3 uZentrum; uniform int uDurch; varying vec3 vRuhe;
+        uniform sampler2D uMitten; uniform float uAus; uniform vec3 uZentrum; varying vec3 vRuhe;
         varying vec4 vStand; flat varying int vTeil;
         #ifdef KNOTEN
         attribute vec4 knoten; uniform float uKnoten;
@@ -124,20 +125,20 @@ function material(e) {
         if (knoten.w > 0.) transformed = knoten.xyz + (transformed - knoten.xyz) * max(2., uKnoten * distance(cameraPosition, knoten.xyz) / knoten.w);
         else if (knoten.w < 0.) transformed = knoten.xyz + (transformed - knoten.xyz) * max(1., -.4 * uKnoten * distance(cameraPosition, knoten.xyz) / knoten.w);
         #endif
-        vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`)
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        if (uDurch == 1 && vStand.g > .5) gl_Position.z = gl_Position.z * .1 - gl_Position.w * .9;`);
+        vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform int uWahl, uEbene, uGeist; uniform vec3 uVon, uBis; varying vec3 vRuhe; varying vec4 vStand; flat varying int vTeil;`)
+        uniform int uWahl, uEbene, uGeist; uniform bool uGlas; uniform vec3 uVon, uBis; varying vec3 vRuhe; varying vec4 vStand; flat varying int vTeil;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (vStand.r > .5 || any(lessThan(vRuhe, uVon)) || any(greaterThan(vRuhe, uBis))) discard;`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        if (vStand.g > .5) gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.1, .85, 1.), .8), 1.);
-        else if (uGeist == 1 && uWahl == 0) { // Raster: nur jeder vierte Punkt bleibt, so scheint das Gewählte durch beliebig viel hindurch
-          if (mod(floor(gl_FragCoord.x) + 2. * floor(gl_FragCoord.y), 4.) > .5) discard;
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.6, .68, .8), .3);
+        if (uGlas && uWahl == 1) discard; // beim Antippen zählt das Glas nicht
+        if (vStand.g > .5) { if (uGlas) discard; gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.1, .85, 1.), .7), 1.); }
+        else if (uGlas) { // Glas: zur Fläche hin fast klar, am Rand dichter, so bleibt die Form erkennbar und das Gewählte liegt sichtbar darin
+          float rand = 1. - abs(dot(normal, normalize(vViewPosition)));
+          gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.6, .72, .95), .3), opacity * mix(.16, .75, rand * rand));
         }
+        else if (uGeist == 1 && uWahl == 0) discard; // den Rest zeichnet das Glas
         if (uWahl == 1) gl_FragColor = vec4(float(vTeil % 256) / 255., float(vTeil / 256) / 255., float(uEbene + 1) / 255., 1.);`);
   };
   return m;
@@ -214,11 +215,22 @@ async function lade(id) {
       e.schimmer = new THREE.SkinnedMesh(g, m); e.schimmer.frustumCulled = false; e.schimmer.renderOrder = 1;
       e.mesh.add(e.schimmer); e.schimmer.bind(skelett, new THREE.Matrix4());
     }
-    deckkraft(e); filtere(e);
+    verglase(e); deckkraft(e); filtere(e);
     return e;
   })().catch(f => { delete e.versprechen; throw f; });
 }
 
+// Glas in zwei Zügen: zuerst nur die Tiefe, dann die Farbe der vordersten Fläche. So liegt nie mehr als eine Scheibe vor dem Gewählten.
+function verglase(e) {
+  const tiefe = material(e, true), farbe = material(e, true);
+  Object.assign(tiefe, { transparent:true, colorWrite:false });
+  Object.assign(farbe, { transparent:true, depthWrite:false });
+  e.glas = [tiefe, farbe].map((m, i) => {
+    const s = new THREE.SkinnedMesh(e.mesh.geometry, m); s.frustumCulled = false; s.renderOrder = 10 + i; s.visible = !!geist.value;
+    e.mesh.add(s); s.bind(skelett, new THREE.Matrix4());
+    return s;
+  });
+}
 function deckkraft(e) {
   if (!e.mesh) return;
   const a = deckVon(e.id) / 100;
@@ -226,6 +238,7 @@ function deckkraft(e) {
   if (m.transparent !== a < 1) m.needsUpdate = true;
   m.transparent = a < 1; m.depthWrite = a >= 1; m.opacity = a; e.mesh.renderOrder = e.id === 'haut' ? 3 : a < 1 ? 2 : 0;
   if (e.schimmer) e.schimmer.material.opacity = .6 * a;
+  for (const g of e.glas) g.material.opacity = a;
   neu();
 }
 
@@ -299,7 +312,8 @@ const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 function waehle(e, nr, gruppe = [{ e, nr }], name) {
   if (e) for (const id of ['bewegen','ebenen','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
-  gewaehlt = e ? gruppe : null; durchblick.value = 0; geist.value = e ? 1 : 0; mitteAb = 0;
+  gewaehlt = e ? gruppe : null; geist.value = e ? 1 : 0; vonAussen = false; mitteAb = 0;
+  for (const x of alleTeile()) for (const g of x.glas ?? []) g.visible = !!e;
   $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#ebenen').hidden;
   if (!e) return imKasten(); // nichts gewählt: der Knopf oben führt zum ganzen Körper
   for (const x of gruppe) setze(x.e, x.nr, 1, true);
@@ -368,7 +382,8 @@ addEventListener('pointerup', ev => {
     const t = treffer(ev.clientX, ev.clientY), zeit = ev.timeStamp; // Zeit des Tippens, nicht des Rechnens: langsame Geräte
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
-    if (o) oeffne(o.ort, o.s); else { waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); mitteAb = performance.now() + 420; gesendet = ''; } } // erst nach der Frist fürs Doppeltippen rücken
+    if (o) oeffne(o.ort, o.s); else if (t || !DRIN) { // im Baukasten gilt das Gewählte für alle Apps: ein Tipp daneben nimmt es nicht weg
+      waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); mitteAb = performance.now() + 420; gesendet = ''; } } // erst nach der Frist fürs Doppeltippen rücken
   }
   start = null;
 });
@@ -649,7 +664,7 @@ async function zeigeEintrag(key) {
     .flatMap(([id, nrn]) => ebenen[id].mesh ? nrn.map(nr => ({ e:ebenen[id], nr })) : []);
   if (!teile.length) return; // nicht geladen, zeige() hat es gemeldet
   weg.clear(); nur = null; filtereAlle();
-  waehle(teile[0].e, teile[0].nr, teile, name); imKasten(key); durchblick.value = 1;
+  waehle(teile[0].e, teile[0].nr, teile, name); imKasten(key); vonAussen = true;
   selbstGedreht = false; rahme(verbunden ?? [.15, 0, vonHinten(teile) ? -1 : 1]); // gemeinsam gedreht: derselbe Blick wie drüben
   if (!verbunden) { selbstGedreht = true; gesendet = ''; } // noch keiner: Dieser gilt dann auch für die anderen
 }
@@ -699,7 +714,7 @@ addEventListener('hashchange', vonLink);
 let warKlein = kleinDrin();
 addEventListener('resize', () => {
   if (warKlein === kleinDrin()) return;
-  warKlein = kleinDrin(); if (gewaehlt && durchblick.value) rahme(kamera.position.clone().sub(steuerung.target).toArray());
+  warKlein = kleinDrin(); if (gewaehlt && vonAussen) rahme(kamera.position.clone().sub(steuerung.target).toArray());
 });
 
 // ---------- Vollbild: nur der Körper, keine Knöpfe ----------
@@ -719,7 +734,8 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape') bildAllein(false); 
 document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   const blatt = $('#' + b.dataset.blatt), auf = blatt.hidden;
   schliesseBlaetter(); if (auf && blatt.id === 'bewegen') verlasse();
-  blatt.hidden = !auf; if (auf) waehle(null);
+  blatt.hidden = !auf;
+  if (!DRIN) { if (auf) waehle(null); } else $('#karte').hidden = auf || !gewaehlt; // im Baukasten bleibt die Markierung, nur die Karte macht Platz
   $('#ort').hidden = !ort || auf;
   document.querySelectorAll(`[data-blatt="${b.dataset.blatt}"]`).forEach(x => x.setAttribute('aria-expanded', auf));
   if (auf && blatt.id === 'bewegen') zeigeLaeufe();
