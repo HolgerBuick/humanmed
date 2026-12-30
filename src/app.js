@@ -31,6 +31,9 @@ const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(32, 1, .5, 3000);
 const steuerung = new OrbitControls(kamera, renderer.domElement);
 steuerung.enableDamping = true; steuerung.zoomToCursor = true; steuerung.minDistance = 3; steuerung.maxDistance = 900;
+// Mausrad: eine Raste zählt wie in ChronoGlobe rund ein Viertel; Zwei-Finger-Zoom bleibt eins zu eins
+renderer.domElement.addEventListener('wheel', () => steuerung.zoomSpeed = 5, { capture:true, passive:true });
+renderer.domElement.addEventListener('pointerdown', () => steuerung.zoomSpeed = 1, { capture:true });
 szene.add(new THREE.HemisphereLight('#ffffff', '#38404f', 1.7));
 const licht = new THREE.DirectionalLight('#fff6ec', 1.6); licht.position.set(60, 90, 160);
 kamera.add(licht); szene.add(kamera);
