@@ -553,6 +553,8 @@ function modus(art) {
   lauf = l;
   if (!l) { for (const s of ['links','rechts']) Object.assign(haltung[s], leer()); stelle(); zeigeRegler(); }
   $('#spieler').hidden = !l; $('#hand').hidden = art !== 'selbst'; $('#ruhe').hidden = !l;
+  $('#krank').hidden = !l?.krankheit;
+  if (l?.krankheit) { $('#kZeichen').textContent = l.krankheit.zeichen; $('#kBei').textContent = 'Kommt vor bei: ' + l.krankheit.bei + '.'; }
   $('#wahl').hidden = !art; $('#laufName').textContent = l ? l.name : 'Selbst bewegen';
   $('#bewegen').classList.toggle('zu', !!art); // schmaler Bildschirm: Liste einklappen, damit der Körper Platz hat
   $('#selbst').setAttribute('aria-pressed', art === 'selbst');
@@ -574,7 +576,9 @@ async function zeigeLaeufe() {
   if ($('[data-lauf]')) return;
   try {
     const liste = Object.values(await holeBewegungen());
-    if (!$('[data-lauf]')) $('#laeufe').insertAdjacentHTML('beforeend', liste.map(l => `<button type="button" data-lauf="${l.id}" aria-pressed="false">${l.name}</button>`).join(''));
+    const knopf = l => `<button type="button" data-lauf="${l.id}" aria-pressed="false">${l.name}</button>`;
+    if (!$('[data-lauf]')) $('#laeufe').insertAdjacentHTML('beforeend', '<h3>Krankheiten am Gang erkennen</h3>' + liste.filter(l => l.krankheit).map(knopf).join('')
+      + '<h3>Alltag und Sport</h3>' + liste.filter(l => !l.krankheit).map(knopf).join(''));
     einpassen();
   } catch (f) { console.error(f); melde('Bewegungen konnten nicht geladen werden. Besteht eine Verbindung?', 5000); }
 }

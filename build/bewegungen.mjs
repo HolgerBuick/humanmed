@@ -7,6 +7,7 @@ import zlib from 'zlib';
 import { pathToFileURL } from 'url';
 import * as THREE from 'three';
 import { LENDE, HALS, schultern } from '../src/gelenke.js';
+import { gangbild } from './gangbilder.mjs';
 import { BVHLoader } from 'three/examples/jsm/loaders/BVHLoader.js';
 
 const G = JSON.parse(fs.readFileSync('modelle/gelenke.json', 'utf8'));
@@ -110,10 +111,11 @@ export function baue(m, ordner) {
   const weg = b.map((_, i) => { if (m.lauf) return a0.clone().lerp(a1, i / b.length);
     const s = V(); let z = 0; for (let j = Math.max(0, i - f); j <= Math.min(b.length - 1, i + f); j++) { s.add(b[j].p); z++; } return s.divideScalar(z); });
   b.forEach((x, i) => { x.p.x -= weg[i].x; x.p.z -= weg[i].z; if (m.steigen) x.p.y -= weg[i].y - a0.y; });
+  if (m.muster) b = gangbild(m.muster, b, G, weltlage, SOHLE); // nachgestelltes Gangbild aus diesem Gehen
   // Boden: die Sohle steht dort, wo sie in der Grundstellung steht
   const tief = b.map(tiefster).sort((x, y) => x - y)[Math.floor(b.length * .1)], boden = tiefster({ q:G.eltern.map(Q), p:ort[0].clone() });
   b.forEach(x => { x.p.y += boden - tief; });
-  if (!m.schleife) { // einmalige Bewegung: weich zurück an den Anfang
+  if (!m.schleife && !m.muster) { // einmalige Bewegung: weich zurück an den Anfang
     const e = b.at(-1), a = b[0], nr = Math.round((m.zurueck ?? .7) * RATE);
     for (let i = 1; i < nr; i++) { const t = i / nr; b.push(zwischen(e, a, t * t * (3 - 2 * t))); }
   }
@@ -133,7 +135,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       for (const q of x.q) { const s = q.w < 0 ? -32767 : 32767; werte.push(q.x*s, q.y*s, q.z*s); }
       werte.push(x.p.x*100, x.p.y*100, x.p.z*100);
     }
-    kopf.liste.push({ id:m.id, name:m.name, blick:m.blick, bilder:b.length, min:min.toArray().map(Math.round), max:max.toArray().map(Math.round) });
+    kopf.liste.push({ id:m.id, name:m.name, ...(m.krankheit && { krankheit:m.krankheit }), blick:m.blick, bilder:b.length, min:min.toArray().map(Math.round), max:max.toArray().map(Math.round) });
     console.log(m.id.padEnd(14), (b.length / RATE).toFixed(1) + ' s', m.guete ? 'Übergang ' + m.guete.toFixed(2) : '', kopf.liste.at(-1).min.join(), kopf.liste.at(-1).max.join());
   }
   const k = Buffer.from(JSON.stringify(kopf)); const rand = Buffer.alloc((4 - k.length % 4) % 4, 32), l = Buffer.alloc(4); l.writeUInt32LE(k.length + rand.length);

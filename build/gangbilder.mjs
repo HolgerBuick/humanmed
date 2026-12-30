@@ -1,0 +1,121 @@
+// Krankheitstypische Gangbilder, nachgestellt: Sie entstehen aus dem gemessenen normalen Gehen, indem einzelne Gelenke
+// nach der Lehrbuch-Beschreibung verändert werden. Nicht an Patienten aufgezeichnet; so steht es auch in der App.
+// Betroffen ist bei einseitigen Bildern immer die rechte Seite.
+import * as THREE from 'three';
+import { LENDE, HALS, ARME, schultern } from '../src/gelenke.js';
+
+const GRAD = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
+const rest = x => x - Math.floor(x);
+// weicher Buckel von 0 auf 1 und zurück zwischen den Stellen a und e eines Schritts (0..1)
+const buckel = (f, a, e) => { const u = rest(f - a) / (e - a); return u < 1 ? Math.sin(Math.PI * u) ** 2 : 0; };
+// Fenster mit weichen Rändern
+const fenster = (f, a, e, r = .08) => { const u = rest(f - a + r), l = e - a; const s = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  return s(u / (2 * r)) * s((l + 2 * r - u) / (2 * r)); };
+
+export function gangbild(art, gehen, G, weltlage, SOHLE) {
+  const L = G.xLinks > 0 ? 1 : -1, n = gehen.length;
+  // Schritt beginnt, wenn der linke Fuß aufsetzt (am weitesten vorn)
+  const vorn = gehen.map(b => { const { p } = weltlage(b); return p[12].z - p[0].z; });
+  const start = vorn.indexOf(Math.max(...vorn));
+  const bei = f => { // Bild an der Stelle f eines Schritts
+    const x = rest(f) * n + start, i = Math.floor(x) % n, j = (i + 1) % n, t = x - Math.floor(x);
+    return { q:gehen[i].q.map((q, k) => q.clone().slerp(gehen[j].q[k], t)), p:gehen[i].p.clone().lerp(gehen[j].p, t) };
+  };
+  const mittel = gehen[0].q.map((_, k) => { // mittlere Haltung, zum Verkleinern der Ausschläge
+    const s = [0,0,0,0]; for (const b of gehen) { const q = b.q[k], v = q.w < 0 ? -1 : 1; [q.x,q.y,q.z,q.w].forEach((c, i) => s[i] += c * v); }
+    return new THREE.Quaternion(...s).normalize(); });
+
+  // Werkzeuge für ein Bild; Winkel in Grad. s: 1 = links, -1 = rechts
+  const werkzeug = b => {
+    const e = k => new THREE.Euler().setFromQuaternion(b.q[k], 'ZXY');
+    const aendere = (k, f) => { const a = e(k), w = { x:a.x / GRAD, y:a.y / GRAD, z:a.z / GRAD }; f(w); b.q[k].setFromEuler(a.set(w.x * GRAD, w.y * GRAD, w.z * GRAD, 'ZXY')); };
+    const vor = (k, x = 0, y = 0, z = 0) => b.q[k].premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x * GRAD, y * GRAD, z * GRAD, 'ZXY')));
+    const bein = s => s > 0 ? 10 : 13, arm = s => s > 0 ? 4 : 7;
+    return {
+      daempfe:(k, m) => b.q[k].copy(mittel[k].clone().slerp(b.q[k], m)),
+      // Beugung der Hüfte, des Knies, Heben des Fußes: f bekommt den gemessenen Wert und gibt den neuen zurück
+      huefte:(s, f) => aendere(bein(s), w => w.x = -f(-w.x)),
+      knie:(s, f) => aendere(bein(s) + 1, w => w.x = f(w.x)),
+      fuss:(s, f) => aendere(bein(s) + 2, w => w.x = -f(-w.x)),
+      spreize:(s, g) => aendere(bein(s), w => w.z += g * s * L),
+      einwaerts:(s, g) => aendere(bein(s), w => w.y -= g * s * L),
+      rumpf:(beuge, seite = 0, dreh = 0) => { for (const k of [...LENDE, 2]) vor(k, beuge / 6, dreh / 6, seite * L / 6); }, // seite > 0: nach rechts
+      kopf:g => { for (const k of HALS) vor(k, g / 7); },
+      beckenKippt:g => { vor(0, 0, 0, -g * L); vor(LENDE[0], 0, 0, g * L); vor(13, 0, 0, g * L); }, // g > 0: linke Seite sinkt
+      // Arme erst auf den Brustkorb beziehen, ändern, dann den Schultergürtel neu rechnen
+      arme:f => {
+        for (const [, k, c, sb] of ARME) b.q[k].premultiply(b.q[c].clone().multiply(b.q[sb]));
+        f({ daempfe:(s, m) => { for (const k of [arm(s), arm(s) + 1, arm(s) + 2]) { const t = k === arm(s) ? mittel[k].clone() : mittel[k]; b.q[k].copy(t.clone().slerp(b.q[k], m)); } },
+          seit:(s, g) => aendere(arm(s), w => w.z += g * s * L), nachVorn:(s, g) => aendere(arm(s), w => w.x -= g),
+          ellbogen:(s, g) => aendere(arm(s) + 1, w => w.x = -g), hand:(s, g) => aendere(arm(s) + 2, w => w.x = -g) });
+        schultern(THREE, b.q, L);
+      },
+    };
+  };
+
+  const MUSTER = {
+    parkinson:{ dauer:1.0, je(w, f) {
+      for (const s of [1, -1]) { w.huefte(s, x => x * .4 + 18); w.knie(s, x => x * .45 + 18); w.fuss(s, x => x * .35 + 4); }
+      w.arme(a => { for (const s of [1, -1]) { a.daempfe(s, .15); a.nachVorn(s, 8); a.ellbogen(s, 55); } });
+      w.rumpf(25); w.kopf(14);
+    } },
+    halbseite:{ dauer:1.8, je(w, f) {
+      const r = rest(f + .5), schwung = buckel(r, .58, 1.02);
+      w.huefte(-1, x => x * .6 + 4); w.knie(-1, x => x * .25 + 3); w.fuss(-1, x => x * .2 - 14 - 8 * schwung);
+      w.spreize(-1, 22 * schwung); // Zirkumduktion: das steife Bein schwingt im Bogen außen herum
+      w.huefte(1, x => x * .75); w.knie(1, x => x * .85 + 6);
+      w.arme(a => { a.daempfe(-1, .1); a.seit(-1, 4); a.nachVorn(-1, 12); a.ellbogen(-1, 95); a.hand(-1, 45); a.daempfe(1, .7); });
+      w.rumpf(6, -7 * schwung);
+    } },
+    stepper:{ dauer:1.3, je(w, f) {
+      const r = rest(f + .5), schwung = buckel(r, .55, 1.05), haengt = fenster(r, .6, 1.02, .1);
+      w.fuss(-1, x => x * (1 - haengt) - 30 * haengt);
+      w.huefte(-1, x => x + 28 * schwung); w.knie(-1, x => x + 38 * schwung);
+    } },
+    trendelenburg:{ dauer:1.3, je(w, f) {
+      w.beckenKippt(14 * fenster(rest(f + .5), .08, .5)); // beim Stehen rechts sinkt das Becken links
+    } },
+    watschel:{ dauer:1.4, je(w, f) {
+      const r = fenster(rest(f + .5), .08, .52, .12), l = fenster(f, .08, .52, .12);
+      w.rumpf(-8, 16 * (r - l));
+      for (const s of [1, -1]) { w.spreize(s, 5); w.huefte(s, x => x * .75); }
+      w.arme(a => { for (const s of [1, -1]) a.seit(s, 12); });
+    } },
+    schon:{ dauer:1.4, zeit:t => { // das schmerzende rechte Bein trägt nur kurz
+        const r = rest(t + .5), neu = r < .4 ? r / .4 * .6 : .6 + (r - .4) / .6 * .4; return rest(neu - .5); },
+      je(w, f) {
+        const stand = fenster(rest(f + .5), .05, .55);
+        w.knie(-1, x => x * .7 + 8); w.huefte(-1, x => x * .7 + 4);
+        w.rumpf(8 * stand, 9 * stand); w.kopf(6 * stand);
+        w.arme(a => a.seit(1, 14 * stand));
+    } },
+    schere:{ dauer:1.5, je(w, f) {
+      for (const s of [1, -1]) {
+        w.huefte(s, x => x * .65 + 24); w.knie(s, x => x * .45 + 38); w.fuss(s, x => x * .3 - 10);
+        w.spreize(s, -8); w.einwaerts(s, 22);
+      }
+      w.rumpf(12, 9 * (fenster(rest(f + .5), .08, .52, .12) - fenster(f, .08, .52, .12)));
+      w.arme(a => { for (const s of [1, -1]) { a.daempfe(s, .5); a.seit(s, 10); a.ellbogen(s, 45); } });
+    } },
+    // drei ungleiche Schritte hintereinander: unregelmäßig, breitbeinig, der Rumpf schwankt
+    ataxie:{ dauer:4.8, schritte:3, zeit:t => rest(3 * t + .16 * Math.sin(2 * Math.PI * t) + .07 * Math.sin(6 * Math.PI * t)),
+      je(w, f, t) {
+        const a = 2 * Math.PI * t, mal = 1 + .3 * Math.sin(a + 1) + .15 * Math.sin(4 * a);
+        for (const s of [1, -1]) { w.spreize(s, 9 + 4 * Math.sin(2 * a + s)); w.huefte(s, x => x * mal); w.knie(s, x => x * (2 - mal) + 6); }
+        w.rumpf(9 + 5 * Math.sin(3 * a), 9 * Math.sin(2 * a) + 4 * Math.sin(5 * a + 2), 6 * Math.sin(4 * a));
+        w.arme(x => { for (const s of [1, -1]) { x.seit(s, 26 + 10 * Math.sin(3 * a + 2 * s)); x.nachVorn(s, 8 * Math.sin(5 * a + s)); } });
+    } },
+  };
+
+  const m = MUSTER[art]; if (!m) throw new Error('unbekanntes Gangbild ' + art);
+  const laenge = Math.round(m.dauer * 25);
+  const bilder = [...Array(laenge).keys()].map(i => {
+    const t = i / laenge, f = m.zeit ? m.zeit(t) : t, b = bei(f);
+    m.je(werkzeug(b), f, t);
+    return b;
+  });
+  // Die veränderten Beine sind kürzer oder länger: Becken so heben, dass der tiefere Fuß immer am Boden steht
+  const tief = bilder.map(b => { const { w, p } = weltlage(b); return Math.min(...SOHLE.slice(0, 4).map(([k, v]) => v.clone().applyQuaternion(w[k]).add(p[k]).y)); });
+  bilder.forEach((b, i) => { let s = 0; for (let d = -1; d <= 1; d++) s += tief[(i + d + laenge) % laenge] / 3; b.p.y -= s; });
+  return bilder;
+}

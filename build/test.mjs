@@ -51,7 +51,7 @@ for (let y = 150; y < 600 && !getroffen; y += 12) { await s.mouse.click(195, y);
 assert.ok(getroffen, 'Antippen findet nichts'); assert.equal(await s.evaluate(() => location.hash), '', 'Allein bleibt die Adresse, wie sie ist');
 await s.click('#kZu'); await s.click('[data-blatt="bewegen"]');
 await s.waitForSelector('[data-lauf]');
-assert.equal(await s.locator('[data-lauf]').count(), 21);
+assert.equal(await s.locator('[data-lauf]').count(), 29);
 await erreichbar(s, '[data-lauf], .leiste button');
 await frei();
 const ruhe = await lage(); assert.equal(JSON.parse(ruhe).length, 33);
@@ -97,7 +97,7 @@ await Promise.all([['mousePressed', 0, 1], ['mouseReleased', .04, 1], ['mousePre
   cdp.send('Input.dispatchMouseEvent', { type, x:stirn[0], y:stirn[1], button:'left', clickCount, timestamp:jetzt + dt })));
 await s.waitForFunction(() => humanmed.ort?.def.id === 'kopf' && humanmed.ort.rahmen, null, { timeout:20000 }); await s.click('#zurueck');
 };
-// alle 21 Bewegungen, auf drei Fenster verteilt; zusammen bewegen sie jedes der 33 Gelenke (geprüft ganz unten)
+// alle 29 Bewegungen, auf drei Fenster verteilt; zusammen bewegen sie jedes der 33 Gelenke (geprüft ganz unten)
 const bewegt = new Set();
 for (const i of [0, 1, 2]) teile['Bewegungen' + (i + 1)] = async ({ s, lage, frei }) => {
 await s.click('[data-blatt="bewegen"]'); await s.waitForSelector('[data-lauf]');

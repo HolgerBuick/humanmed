@@ -22,7 +22,8 @@ Wegen der Teile mit „NC“ dürfen die Modelle so nicht kommerziell genutzt we
 
 `modelle/bewegungen.bin` enthält Ausschnitte aus der CMU Graphics Lab Motion Capture Database,
 auf die Gelenke des Modells übertragen, geglättet und zu Schleifen geschlossen
-(`build/bewegungen.mjs`, `build/bewegungen.json`). Die Daten sind weltweit frei für Forschung
+(`build/bewegungen.mjs`, `build/bewegungen.json`). Die krankheitstypischen Gangbilder sind aus dem
+Ausschnitt „Gehen“ nachgestellt (`build/gangbilder.mjs`), keine Aufzeichnungen von Patienten. Die Daten sind weltweit frei für Forschung
 und kommerzielle Projekte.
 
 The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu).
