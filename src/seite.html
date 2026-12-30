@@ -24,15 +24,14 @@ button[aria-pressed="true"] { border-color:var(--akzent); background:#17424a; }
 :focus-visible { outline:3px solid var(--akzent); outline-offset:2px; }
 header { position:fixed; top:0; left:0; right:0; display:flex; gap:8px; justify-content:flex-end; align-items:center; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; }
 h1 { margin:0; font-size:18px; letter-spacing:-.01em; } h1 span { color:var(--akzent); }
-.blicke { position:fixed; right:10px; top:calc(62px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:6px; }
-.blicke button { width:58px; padding:0; font-size:12px; }
+.blicke { position:fixed; right:10px; top:calc(62px + env(safe-area-inset-top)); }
+.blicke button { width:60px; padding:0; font-size:12px; }
 .links { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); display:flex; flex-direction:column; align-items:flex-start; gap:6px; } .links button { border-color:var(--akzent); }
 footer { position:fixed; left:0; right:0; bottom:0; display:flex; flex-direction:column; gap:8px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); pointer-events:none; }
 footer > * { pointer-events:auto; }
 /* Nichts wird seitlich weggeschoben: mit der Maus käme man sonst nicht heran. */
-.leiste { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; padding:0 10px; width:100%; max-width:440px; align-self:center; }
-.leiste button { padding:0 4px; font-size:13px; white-space:nowrap; } .leiste b { margin-right:3px; font-size:15px; font-weight:400; }
-.leiste [aria-expanded="true"] { border-color:var(--akzent); }
+.leiste { width:calc(100% - 20px); max-width:440px; align-self:center; }
+.leiste button { flex:1; min-width:0; padding:0 4px; font-size:13px; white-space:nowrap; } .leiste b { font-size:15px; font-weight:400; }
 :root:not(.einzeln) #zurueck { display:none; }
 #ebenen i { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:50%; background:var(--f); opacity:.35; }
 #ebenen [aria-pressed="true"] i { opacity:1; }
@@ -98,7 +97,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   <a class="bk-knopf" id="kKasten" target="_blank" rel="noopener" aria-label="Im Baukasten öffnen" title="Im Baukasten öffnen" href="https://holgerbuick.github.io/baukasten/?apps=humanmed"><svg viewBox="0 0 512 512" aria-hidden="true" style="width:28px;height:28px;flex:none;stroke:none"><rect width="512" height="512" rx="112" fill="#1f5fbf"/><path fill="#ffc93c" d="M142 116h78v38h72v-38h78v38h36v116H106V154h36z"/><path fill="#fff" d="M106 270h150v116H106z"/><path fill="#c8302b" d="M256 270h150v116H256z"/></svg></a>
   <button type="button" class="hb-rund hb-mehr" data-blatt="menue" aria-expanded="false" aria-label="Menü">⋯</button>
 </header>
-<div class="blicke">
+<div class="blicke hb-werk hb-senk">
   <button type="button" data-blick="0,0,1">Vorn</button>
   <button type="button" data-blick="0,0,-1">Hinten</button>
   <button type="button" data-blick="1,0,0">Seite</button>
@@ -141,7 +140,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
     <div class="reihe" id="oSzenen"></div>
     <label class="zeile">Auseinander<input type="range" id="oAus" min="0" max="150" value="0"></label>
   </section>
-  <div class="leiste"><button type="button" data-blatt="orte" aria-expanded="false"><b><hb-z n="suchen"></hb-z></b> Körperteile</button><button type="button" data-blatt="ebenen" aria-expanded="false"><b><hb-z n="ebenen"></hb-z></b> Ebenen</button><button type="button" data-blatt="bewegen" aria-expanded="false"><b><hb-z n="gehen"></hb-z></b> Bewegen</button></div>
+  <div class="leiste hb-werk"><button type="button" data-blatt="orte" aria-expanded="false"><b><hb-z n="suchen"></hb-z></b> Körperteile</button><button type="button" data-blatt="ebenen" aria-expanded="false"><b><hb-z n="ebenen"></hb-z></b> Ebenen</button><button type="button" data-blatt="bewegen" aria-expanded="false"><b><hb-z n="gehen"></hb-z></b> Bewegen</button></div>
 </footer>
 <!--SKRIPT-->
 </body>
