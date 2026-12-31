@@ -18,6 +18,13 @@ In Z-Anatomy enthalten:
 
 Wegen der Teile mit „NC“ dürfen die Modelle so nicht kommerziell genutzt werden.
 
+# Körper der Frau (Puzzle)
+
+`frau/koerper.glb` ist unverändert `models/anatomy-female.glb` aus
+[open-anatomy-3d](https://github.com/MervinR07/open-anatomy-3d) 0.1.0, **CC BY 4.0**:
+BodyParts3D, © The Database Center for Life Science (CC BY 4.0); Human Reference Atlas,
+3D Reference Organs, HuBMAP (CC BY 4.0); MakeHuman (CC0).
+
 # Bewegungen
 
 `modelle/bewegungen.bin` enthält Ausschnitte aus der CMU Graphics Lab Motion Capture Database,

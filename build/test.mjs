@@ -272,6 +272,37 @@ await kontext.setOffline(true);
 await s.reload(); await bereit();
 await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });
 };
+teile.Puzzle = async ({ s, an }) => {
+const vorher = await an();
+await s.click('#puzzleKnopf'); await erreichbar(s, '[data-wer], [data-fein], [data-pe], #pStart, #pZu');
+const spiele = async () => { await s.click('#pStart'); await s.waitForFunction(() => humanmed.puzzle.lauf?.rahmen); await s.waitForTimeout(1200); return s.evaluate(() => humanmed.puzzle.lauf.teile.length); };
+const zieheErstes = async () => {
+  await s.locator('.pTeil').first().click();
+  const [von, nach] = await s.evaluate(() => { const p = humanmed.puzzle.lauf.teile.find(q => q.netz && !q.da); return [humanmed.puzzle.bild(p.netz.position), humanmed.puzzle.bild(p.home)]; });
+  await s.mouse.move(von.x, von.y); await s.mouse.down(); await s.mouse.move(nach.x, nach.y, { steps:6 }); await s.mouse.up();
+  assert.match(await s.locator('#pStand').innerText(), /^1 \//, 'Teil rastet nicht ein');
+};
+await s.setViewportSize({ width:1280, height:800 });
+assert.ok(await spiele() > 20, 'Handknochen fein'); await zieheErstes(); await s.screenshot({ path:process.env.BILD || '/tmp/puzzle-hand.png' });
+await s.click('#pAnders'); await s.click('[data-fein="0"]'); await s.selectOption('#pOrt', ''); for (const e of ['muskeln','kreislauf','nerven','organe']) await s.click(`[data-pe="${e}"]`);
+const grob = await spiele(); assert.ok(grob > 40 && grob < 200, 'grob: ' + grob); await zieheErstes();
+for (let i = 0; i < 8; i++) { await s.locator('.pTeil').first().click(); await s.click('#pEin'); }
+await s.screenshot({ path:'/tmp/puzzle-ganz.png' });
+await s.click('#pAnders'); await s.click('[data-wer="frau"]'); assert.ok(await spiele() > 60, 'Frau'); await zieheErstes();
+for (let i = 0; i < 30; i++) { await s.locator('.pTeil').first().click(); await s.click('#pEin'); }
+await s.screenshot({ path:'/tmp/puzzle-frau.png' });
+await s.setViewportSize({ width:390, height:780 }); await s.waitForTimeout(800); await erreichbar(s, '#pTipp, #pEin, #pNeu, #pAnders, #pZu, .leiste button'); await s.screenshot({ path:'/tmp/puzzle-handy.png' });
+await s.click('#pAnders'); await s.click('[data-wer="mann"]'); await s.click('#pSchwer'); await s.selectOption('#pOrt', 'fuss'); await spiele();
+await s.locator('.pTeil').first().click(); await s.click('[data-achse="x"]'); await s.screenshot({ path:'/tmp/puzzle-schwer.png' });
+await s.click('#pZu'); assert.equal(await an(), vorher, 'Ebenen nach dem Puzzle');
+const handy = await s.context().browser().newContext({ viewport:{ width:390, height:780 }, hasTouch:true, isMobile:true }), h = await handy.newPage();
+await h.goto(s.url()); await h.waitForFunction('window.humanmed'); await h.tap('#puzzleKnopf'); await h.tap('#pStart'); await h.waitForFunction(() => humanmed.puzzle.lauf?.rahmen); await h.waitForTimeout(1200);
+await h.locator('.pTeil').first().tap();
+const [von, nach] = await h.evaluate(() => { const p = humanmed.puzzle.lauf.teile.find(q => q.netz); return [humanmed.puzzle.bild(p.netz.position), humanmed.puzzle.bild(p.home)]; });
+const cdp = await handy.newCDPSession(h), finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints:type === 'touchEnd' ? [] : [{ x, y }] });
+await finger('touchStart', von.x, von.y); for (let i = 1; i <= 6; i++) await finger('touchMove', von.x + (nach.x - von.x) * i / 6, von.y + (nach.y - von.y) * i / 6); await finger('touchEnd');
+await h.waitForFunction(() => humanmed.puzzle.lauf.teile.some(p => p.da), null, { timeout:10000 }); await h.screenshot({ path:'/tmp/puzzle-finger.png' }); await handy.close();
+};
 const wahl = Object.entries(teile).filter(([name]) => !process.argv[2] || name.startsWith(process.argv[2]));
 assert.ok(wahl.length, 'Diesen Teil gibt es nicht');
 const schief = [], alleBewegungen = wahl.filter(([name]) => name.startsWith('Bewegungen')).length === 3;

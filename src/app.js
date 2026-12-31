@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DE } from './deutsch.js';
 import { ORTE, boxVon, gehoert, ortFuer } from './orte.js';
 import { LENDE, HALS, schultern } from './gelenke.js';
+import { bauePuzzle } from './puzzle.js';
 
 const $ = s => document.querySelector(s);
 const EBENEN = [
@@ -40,6 +41,7 @@ kamera.add(licht); szene.add(kamera);
 
 let schmutzig = true, lauf = null, ort = null; // lauf: die gespielte Bewegung, ort: die offene Einzelansicht
 const neu = () => { schmutzig = true; };
+let puzzle = null;
 steuerung.addEventListener('change', neu);
 // Auf breiten Bildschirmen stehen offene Felder links neben dem Körper (gleiche Bedingung wie in seite.html).
 const breit = matchMedia('(min-width:901px), (max-height:500px) and (min-width:600px)');
@@ -51,7 +53,7 @@ const knotenPx = { value:0 }; // Lymphknoten: Mindestradius auf dem Bildschirm, 
 let ganz = null; // Ziel und Abstand, solange der ganze Körper eingepasst ist
 function groesse() {
   document.documentElement.classList.toggle('klein-drin', window.parent !== window && innerHeight < 480);
-  const feld = ['#bewegen', '#ebenen', '#ort'].map($).find(f => !f.hidden);
+  const feld = ['#puzzle', '#bewegen', '#ebenen', '#ort'].map($).find(f => !f.hidden);
   const h = !feld || breit.matches || kleinDrin() || nurBild() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
@@ -69,7 +71,7 @@ function neuEinpassen() {
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
   const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 8 : 56, unten = nurBild() ? 8 : H < innerHeight ? 4 : kleinDrin() && !$('#karte').hidden ? 8 : H - $('.leiste').getBoundingClientRect().top + 6;
-  const r = lauf?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
+  const r = lauf?.rahmen ?? puzzle?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
   steuerung.target.set(...ziel ?? [r.mitte[0], r.mitte[1] + (oben - unten) / 2 * hoehe / H, r.mitte[2]]);
@@ -103,7 +105,7 @@ const schnitt = { von:{ value:new THREE.Vector3(-999,-999,-999) }, bis:{ value:n
 const ebenen = {};
 let deck = {};
 try { deck = JSON.parse(localStorage.getItem('humanmed-deckkraft')) || {}; } catch {}
-const deckVon = id => ort?.deck[id] ?? deck[id] ?? (id === 'haut' ? 35 : 100);
+const deckVon = id => puzzle?.deck(id) ?? ort?.deck[id] ?? deck[id] ?? (id === 'haut' ? 35 : 100);
 
 // glas: der zweite Durchgang, der nur das nicht Gewählte zeichnet (unten, verglase)
 function material(e, glas = false) {
@@ -300,7 +302,7 @@ const kennung = (e, nr) => e.id + nr;
 function filtere(e) {
   for (const t of e.teile) {
     const k = kennung(e, t.nr);
-    e.stand.image.data[4*t.nr] = weg.has(k) || (nur && !nur.has(k)) || (ort && !gehoert(ort.def, ort.s, ort.szene, e.id, t)) ? 255 : 0;
+    e.stand.image.data[4*t.nr] = weg.has(k) || (nur && !nur.has(k)) || (puzzle && !puzzle.zeigt(e.id, t.nr)) || (ort && !gehoert(ort.def, ort.s, ort.szene, e.id, t)) ? 255 : 0;
   }
   e.stand.needsUpdate = true; neu();
 }
@@ -385,7 +387,7 @@ renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = fi
 addEventListener('pointercancel', () => { finger = 0; start = null; });
 addEventListener('pointerup', ev => {
   finger = Math.max(0, finger - 1);
-  if (!start || ev.target !== renderer.domElement) return;
+  if (!start || ev.target !== renderer.domElement || puzzle?.spielt) return;
   if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < (ev.pointerType === 'touch' ? 14 : 8) && ev.timeStamp - start[2] < 600) { // ein Finger wackelt beim Tippen
     const t = treffer(ev.clientX, ev.clientY), zeit = ev.timeStamp; // Zeit des Tippens, nicht des Rechnens: langsame Geräte
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
@@ -408,6 +410,7 @@ window.hbSuche = async text => (await ladeRegister())(text).map(({ ding:x, guete
   tu:async () => { if (!x.key) return nimmFund(x.id, x.nr); const n = sprung + 1; await zeigeEintrag(x.key); if (n === sprung) sagKey(x.key); } }));
 window.hbSuche.alles = true;
 async function nimmFund(id, nr) {
+  puzzle.ende();
   await zeige(id, true);
   const e = ebenen[id]; if (!e.mesh) return;
   if (ort && !gehoert(ort.def, ort.s, ort.szene, id, e.teile[nr])) { verlasse(); await zeige(id, true); }
@@ -424,7 +427,7 @@ function schliesseBlaetter() {
   document.querySelectorAll('[data-blatt]').forEach(x => x.setAttribute('aria-expanded', false));
 }
 async function oeffne(def, s) {
-  waehle(null); schliesseBlaetter(); modus(null); weg.clear(); nur = null;
+  puzzle.ende(); waehle(null); schliesseBlaetter(); modus(null); weg.clear(); nur = null;
   vorOrt ??= { an:EBENEN.map(e => e[0]).filter(id => ebenen[id]?.an), richtung:kamera.position.clone().sub(steuerung.target).toArray() };
   ort = { def, s, deck:{}, szene:def.szenen[0] };
   document.documentElement.classList.add('einzeln');
@@ -649,7 +652,7 @@ async function vonLink(ev) {
   const roh = location.hash.match(/^#s=(.+)$/)?.[1];
   if (!roh) { // ein leeres # zeigt wieder den Anfang: das ganze Skelett, nichts gewählt
     const n = ++sprung; if (!ev) return;
-    waehle(null); verlasse(); modus(null); schliesseBlaetter(); groesse(); weg.clear(); nur = null; filtereAlle();
+    puzzle.ende(); waehle(null); verlasse(); modus(null); schliesseBlaetter(); groesse(); weg.clear(); nur = null; filtereAlle();
     await Promise.all(EBENEN.map(([id]) => zeige(id, id === 'skelett')));
     return n === sprung ? blick(verbunden ?? undefined) : undefined;
   }
@@ -657,6 +660,7 @@ async function vonLink(ev) {
   return zeigeEintrag(key);
 }
 async function zeigeEintrag(key) {
+  puzzle.ende();
   const n = ++sprung; let liste; try { liste = await (verweise ??= json('verweise.json')); }
   catch (f) { console.error(f); verweise = null; return melde('Konnte nicht laden. Besteht eine Verbindung?', 5000); }
   if (n !== sprung) return;
@@ -753,6 +757,7 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape') bildAllein(false); 
 document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   const blatt = $('#' + b.dataset.blatt), auf = blatt.hidden;
   schliesseBlaetter(); if (auf && blatt.id === 'bewegen') verlasse();
+  if (auf && blatt.id !== 'menue') puzzle.ende();
   blatt.hidden = !auf;
   if (!DRIN) { if (auf) waehle(null); } else $('#karte').hidden = auf || !gewaehlt; // im Baukasten bleibt die Markierung, nur die Karte macht Platz
   $('#ort').hidden = !ort || auf;
@@ -775,10 +780,18 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
   }, 4000));
 }
 
+// ---------- Puzzle (puzzle.js) ----------
+puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel });
+$('#puzzleKnopf').onclick = () => {
+  if (!$('#puzzle').hidden) return $('#pZu').click();
+  waehle(null); verlasse(); modus(null); schliesseBlaetter(); weg.clear(); nur = null; filtereAlle();
+  puzzle.oeffne(); einpassen();
+};
+
 // ---------- Start ----------
 blick();
 await zeige('skelett', true);
 await vonLink();
 $('#laden').hidden = true;
 anSeite('bereit', { dreht:true });
-window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
+window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };

@@ -11,6 +11,7 @@
 - `src/app.js`, `src/seite.html`, `src/deutsch.js`: die App. `npm run seite` baut `index.html` und `humanmed.html` (nicht eingecheckt, Pages baut sie selbst).
 - `src/orte.js`: Einzelansichten (Kopf, Herz, Hand …); neue Ansichten nur dort eintragen. Nichts in der Bedienung darf seitlich gewischt werden müssen (der Test prüft das).
 - `src/gelenke.js`: Gelenkbaum (33 Gelenke) und Regel für den Schultergürtel, gemeinsam für App und `build/`. Nach Änderungen Modelle und Bewegungen neu erzeugen und in `sw.js` die Cache-Nummer erhöhen.
+- `src/puzzle.js`: Puzzle-Modus. Mann = Teile der App (grob nach Körperabschnitt oder jedes einzeln), Frau = `frau/koerper.glb` (nur grob, Namen in `src/frau-namen.js`, nicht in der heruntergeladenen Einzeldatei).
 - `build/bewegungen.mjs`: erzeugt `modelle/bewegungen.bin` aus den BVH-Dateien der CMU.
 - Krankheits-Gänge: Hier steht nur, **wie** sich der Körper bewegt (`build/bewegungen.json`, `build/gangbilder.mjs`). **Was** es ist (Name, Merkmale, „kommt vor bei“, Herkunft, zugehörige Einträge) steht im Regal, `colab-knowledge-graph/buecher/moves/moves.txt` und `quellen/<buch>/moves.txt`; `npm run verweise` holt es nach `modelle/gaenge.json`.
 - `build/filme.mjs [Kennung …]`: dreht daraus die Filme fürs Regal (`buecher/moves/<Kennung>.webm`, für Lernen und Bibliothek). Nach jeder Änderung an einer solchen Bewegung, danach dort `python3 buecher/bauen.py`. Die Tagesprüfung des Baukastens merkt veraltete Filme (`stand.json`).
