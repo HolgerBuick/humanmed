@@ -1,11 +1,7 @@
 // Puzzle: Ein Teil nach dem anderen, zufällig gewählt, an seinen Platz ziehen.
 // Das lose Teil hängt an der Kamera: Es dreht sich nicht mit, wenn man den Körper dreht.
-<<<<<<< Updated upstream
-// Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus der Konsole).
-=======
 // Erkennen (umgekehrt): Ein Teil blinkt am Körper, dazu vier Namen zur Wahl (auswahl.js).
-// Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus dem Baukasten).
->>>>>>> Stashed changes
+// Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus der Konsole).
 // Mann: die Teile des Modells selbst, grob (je Körperabschnitt) oder fein (jeder Knochen, Nerv, jede Ader).
 // Frau: eigenes Modell (frau/koerper.glb), nur grob.
 import * as THREE from 'three';

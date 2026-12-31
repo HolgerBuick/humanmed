@@ -342,8 +342,7 @@ await s.click('[data-blick="0,0,1"]'); await s.waitForTimeout(800);
 await s.click('#pAnders'); await s.click('[data-fein="0"]'); await s.selectOption('#pOrt', ''); for (const e of ['muskeln','kreislauf','nerven','organe']) await s.click(`[data-pe="${e}"]`);
 const grob = await spiele(); assert.ok(grob > 40 && grob < 200, 'grob: ' + grob); await ziehe();
 // „Lösen“: Das Teil fliegt hin, erst dann zeigt es der Körper
-await s.click('#pEin');
-const flug = await s.evaluate(() => { const p = humanmed.puzzle.lauf.teile.find(q => q.fliegt); return p && [p.da, p.nrn.some(([e, n]) => humanmed.puzzle.zeigt(e, n))]; });
+const flug = await s.evaluate(() => { document.querySelector('#pEin').click(); const p = humanmed.puzzle.lauf.teile.find(q => q.fliegt); return p && [p.da, p.nrn.some(([e, n]) => humanmed.puzzle.zeigt(e, n))]; });
 assert.deepEqual(flug, [true, false], 'Teil fliegt nicht');
 await s.waitForFunction(() => !humanmed.puzzle.lauf.teile.some(q => q.fliegt));
 for (let i = 0; i < 8; i++) await s.click('#pEin');
