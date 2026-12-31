@@ -167,13 +167,18 @@ const fertig = Object.fromEntries(Object.keys(alles).sort().map(key => { const [
   const tippen = {}; for (const m of [ungefaehr[key], eigen[key]]) for (const [ebene, l] of Object.entries(m ?? {})) tippen[ebene] = [...tippen[ebene] ?? [], ...l].sort((a, b) => a - b);
   const gleich = Object.keys(tippen).length === Object.keys(alles[key]).length && Object.entries(alles[key]).every(([ebene, l]) => String(tippen[ebene]) === String(l));
   return [key, [daten[d].de.get(id).name, alles[key], ...gleich ? [] : [tippen]]]; }));
-// Krankheiten mit einem Gangbild (build/bewegungen.json): Ihr Eintrag zeigt die Bewegung statt einzelner Teile: [Name, {}, {}, Bewegung]
+// Krankheiten mit einem Gangbild: Was es zeigt und wozu es gehört, steht im Regal (buecher/moves/moves.txt), hier nur die Bewegung selbst. Ihr Eintrag zeigt die Bewegung statt einzelner Teile: [Name, {}, {}, Bewegung]
 const krank = { de:new Map(lies(`${REGAL}/de/common-diseases.json`).nodes.map(n => [n.id, n])), en:new Map(lies(`${REGAL}/common-diseases.json`).nodes.map(n => [n.id, n])) };
-const gaenge = {};
-for (const g of lies('build/bewegungen.json')) for (const key of g.krankheit ? g.krankheit.eintraege : []) {
+const gaenge = {}, kann = new Set(lies('build/bewegungen.json').map(g => g.id)), wissen = {};
+for (const [id, { eintraege, de }] of Object.entries(lies(`${REGAL}/moves/index.json`))) {
+  if (!kann.has(id)) throw new Error(`Bewegung ${id} aus dem Regal gibt es hier nicht (build/bewegungen.json)`);
+  if (eintraege.length) wissen[id] = { ...de, eintraege };
+}
+writeFileSync('modelle/gaenge.json', JSON.stringify(wissen));
+for (const [bewegung, g] of Object.entries(wissen)) for (const key of g.eintraege) {
   const id = key.split('/')[1], n = krank.de.get(id);
-  if (!n || gaenge[key]) throw new Error(`Gangbild ${g.id}: ${key} fehlt im Regal oder hat schon ein Gangbild`);
-  gaenge[key] = g; fertig[key] = [n.name, {}, {}, g.id];
+  if (!n || gaenge[key]) throw new Error(`Gangbild ${bewegung}: ${key} fehlt im Regal oder hat schon ein Gangbild`);
+  gaenge[key] = g; fertig[key] = [n.name, {}, {}, bewegung];
 }
 writeFileSync('modelle/verweise.json', JSON.stringify(fertig));
 // Die anderen Namen stehen in den Büchern (englisch, deutsche und englische weitere); dazu, wie das eigene Teil im Modell heißt

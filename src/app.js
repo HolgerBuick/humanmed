@@ -519,10 +519,11 @@ $('#regler').oninput = ev => {
 // Aufgezeichnete Bewegungen (build/bewegungen.mjs): je Bild 16 Drehungen und die Lage der Hüfte
 let sammlung;
 const BREIT = G.eltern.length * 3 + 3; // Werte je Bild
-const holeBewegungen = () => sammlung ??= entpacke('bewegungen.bin').then(puffer => {
+const holeBewegungen = () => sammlung ??= Promise.all([entpacke('bewegungen.bin'), json('gaenge.json')]).then(([puffer, gaenge]) => {
   const n = new DataView(puffer).getUint32(0, true), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(puffer, 4, n)));
   let o = 4 + n;
   for (const l of kopf.liste) {
+    if (gaenge[l.id]) { l.krankheit = gaenge[l.id]; l.name = l.krankheit.name; } // Name, Merkmale und Einträge stehen im Regal (build/verweise.mjs)
     l.werte = new Int16Array(puffer, o, l.bilder * BREIT); o += l.bilder * BREIT * 2; l.dauer = l.bilder / kopf.rate;
     const [a, b] = [l.min, l.max], breit = Math.hypot(b[0] - a[0], b[2] - a[2]);
     l.rahmen = { hoch:b[1] - a[1] + 6, breit:Math.max(80, breit * .85), tief:breit * .3, mitte:a.map((x, i) => (x + b[i]) / 2) };
@@ -559,7 +560,7 @@ function modus(art) {
   if (!l) { for (const s of ['links','rechts']) Object.assign(haltung[s], leer()); stelle(); zeigeRegler(); }
   $('#spieler').hidden = !l; $('#hand').hidden = art !== 'selbst'; $('#ruhe').hidden = !l;
   $('#krank').hidden = !l?.krankheit;
-  if (l?.krankheit) { $('#kZeichen').textContent = l.krankheit.zeichen; $('#kBei').textContent = 'Kommt vor bei: ' + l.krankheit.bei + '.'; $('#kHerkunft').textContent = (l.krankheit.herkunft ?? 'Nachgestellt nach der Lehrbuch-Beschreibung, nicht an Patienten aufgezeichnet.') + ' Nicht zur Diagnose.';
+  if (l?.krankheit) { $('#kZeichen').textContent = l.krankheit.zeichen; $('#kBei').textContent = 'Kommt vor bei: ' + l.krankheit.bei + '.'; $('#kHerkunft').textContent = l.krankheit.herkunft + ' Nicht zur Diagnose.';
     $('#kLesen').hidden = DRIN; $('#kLesen').href = 'https://holgerbuick.github.io/baukasten/?apps=bibliothek,humanmed#' + l.krankheit.eintraege[0]; }
   $('#wahl').hidden = !art; $('#laufName').textContent = l ? l.name : 'Selbst bewegen';
   $('#bewegen').classList.toggle('zu', !!art); // schmaler Bildschirm: Liste einklappen, damit der Körper Platz hat
@@ -763,7 +764,7 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {
-    const alle = [...EBENEN.map(([id]) => id + '.bin'), 'namen.json', 'verweise.json', 'suchworte.json', 'bewegungen.bin'].map(f => 'modelle/' + f);
+    const alle = [...EBENEN.map(([id]) => id + '.bin'), 'namen.json', 'verweise.json', 'suchworte.json', 'gaenge.json', 'bewegungen.bin'].map(f => 'modelle/' + f);
     // die umgebende Seite erfährt, wie viel schon wirklich im Speicher liegt
     for (const [i, f] of alle.entries()) {
       await fetch(f, FRISCH).then(a => a.arrayBuffer()).catch(() => {});

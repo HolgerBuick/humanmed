@@ -218,7 +218,7 @@ for (const knopf of [null, 'Hinten', 'Vorn']) {
 }
 assert.equal(await f.locator('#kName').innerText(), 'Oberschenkelknochen');
 // Gemeinsam drehen: Der eigene Blick wird gemeldet, ein fremder übernommen und nicht zurückgemeldet
-assert.ok((await s.evaluate(() => dreh.at(-1)))[2] > .9, 'Vorn wird gemeldet');
+await s.waitForFunction(() => dreh.at(-1)?.[2] > .9, null, { timeout:5000 }); // Vorn wird gemeldet, mit dem nächsten Bild
 const drehe = blick => s.evaluate(b => document.querySelector('iframe').contentWindow.postMessage({ jsonrpc:'2.0', method:'drehe', params:{ blick:b } }, '*'), blick);
 const richtung = () => f.evaluate(() => humanmed.steuerung.object.position.clone().sub(humanmed.steuerung.target).normalize().toArray());
 const vorher = await s.evaluate(() => dreh.length); await drehe([1, 0, 0]); await s.waitForTimeout(600);
@@ -256,7 +256,7 @@ await f.waitForFunction(() => humanmed.gewaehlt?.length === 2); await s.waitForT
 // Jedes Teil führt höchstens zu einem Eintrag
 const schon = new Set(); for (const [key, [, wo, eigene = wo]] of Object.entries(JSON.parse(fs.readFileSync('modelle/verweise.json')))) for (const [id, l] of Object.entries(eigene)) for (const nr of l) { assert.ok(!schon.has(id + nr), key); schon.add(id + nr); }
 assert.ok(schon.size > 2400);
-await s.waitForFunction(() => { const w = weg.at(-1); return w && (w.fehler || w.fertig === w.gesamt); }); assert.deepEqual(await s.evaluate(() => weg.at(-1)), { fertig:12, gesamt:12 });
+await s.waitForFunction(() => { const w = weg.at(-1); return w && (w.fehler || w.fertig === w.gesamt); }); assert.deepEqual(await s.evaluate(() => weg.at(-1)), { fertig:13, gesamt:13 });
 await s.setViewportSize({ width:760, height:780 }); await s.evaluate(() => { document.querySelector('iframe').style.width = '760px'; }); await s.waitForTimeout(300);
 assert.equal((await mitte()).da, 'buehne', 'quer verdeckt');
 await s.evaluate(() => { document.querySelector('iframe').style.cssText = 'border:0;width:390px;height:640px'; });

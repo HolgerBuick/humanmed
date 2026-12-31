@@ -135,7 +135,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       for (const q of x.q) { const s = q.w < 0 ? -32767 : 32767; werte.push(q.x*s, q.y*s, q.z*s); }
       werte.push(x.p.x*100, x.p.y*100, x.p.z*100);
     }
-    kopf.liste.push({ id:m.id, name:m.name, ...(m.krankheit && { krankheit:m.krankheit }), blick:m.blick, bilder:b.length, min:min.toArray().map(Math.round), max:max.toArray().map(Math.round) });
+    kopf.liste.push({ id:m.id, name:m.name, blick:m.blick, bilder:b.length, min:min.toArray().map(Math.round), max:max.toArray().map(Math.round) });
     console.log(m.id.padEnd(14), (b.length / RATE).toFixed(1) + ' s', m.guete ? 'Übergang ' + m.guete.toFixed(2) : '', kopf.liste.at(-1).min.join(), kopf.liste.at(-1).max.join());
   }
   const k = Buffer.from(JSON.stringify(kopf)); const rand = Buffer.alloc((4 - k.length % 4) % 4, 32), l = Buffer.alloc(4); l.writeUInt32LE(k.length + rand.length);
