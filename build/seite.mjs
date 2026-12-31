@@ -10,4 +10,5 @@ const daten = Object.fromEntries(fs.readdirSync('modelle').map(f => [f, fs.readF
 fs.writeFileSync('humanmed.html', setze(`<script>window.HUMANMED_DATEN=${JSON.stringify(daten)}</script><script type="module">${code}</script>`)
   .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, '')
   .replace('<script src="menue.js"></script>', () => `<script>${fs.readFileSync('menue.js', 'utf8')}</script>`)
+  .replace('<script src="anmeldung.js"></script>', () => `<script>${fs.readFileSync('anmeldung.js', 'utf8')}</script>`)
   .replace('<script src="aussehen.js"></script>', () => `<script>${fs.readFileSync('aussehen.js', 'utf8')}</script>`));

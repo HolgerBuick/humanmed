@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0d1320">
 <script src="aussehen.js"></script>
 <script src="menue.js"></script>
+<script src="anmeldung.js"></script>
 <meta name="description" content="HumanMed: der menschliche Körper in 3D. Skelett, Muskeln, Kreislauf, Nerven und Organe ansehen, antippen und bewegen.">
 <title>HumanMed · Der Körper in 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -67,12 +68,18 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 #pWahl .reihe, #pSpiel .reihe { margin:0 0 8px; } #pWahl p { margin:0 0 8px; } #puzzle button { min-height:36px; padding:0 10px; font-size:13px; }
 #pOrt { width:100%; min-height:36px; margin:2px 0 8px; border:1px solid var(--rand); border-radius:8px; background:var(--fl); color:var(--text); font:inherit; }
 #pStart { flex:1; border-color:var(--akzent); }
-#pListe { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:6px; } #pListe p { grid-column:1/-1; margin:0; color:var(--akzent); }
-#puzzle .pTeil { min-width:0; padding:4px 8px; text-align:left; line-height:1.25; overflow-wrap:anywhere; user-select:none; -webkit-user-select:none; }
-#puzzle .pTeil.gewaehlt { border-color:var(--akzent); background:#17424a; } .pTeil small { display:block; font-style:italic; color:var(--leise); }
-/* Meldungen beim Puzzeln oben, damit die Liste frei bleibt */
+#pOnline button { width:100%; } #pCode .reihe button { width:auto; flex:1; } #pCode p { margin:8px 0; }
+#pCode input { width:100%; min-height:40px; margin:0 0 8px; padding:0 10px; border:1px solid var(--rand); border-radius:8px; background:var(--fl); color:var(--text); font:inherit; }
+/* Beim Spielen bleibt nur das Nötigste: Name, Stand und wenige Knöpfe, ohne Tafel */
+#puzzle.spielt { background:none; border:0; box-shadow:none; backdrop-filter:none; padding:0 8px; gap:0; max-height:none; overflow:visible; }
+#puzzle.spielt #pKopf { display:none; }
+.pZeile { display:flex; align-items:center; gap:10px; margin:0 4px 6px; text-shadow:0 0 6px var(--fl); } .pZeile div { flex:1; min-width:0; line-height:1.2; }
+.pZeile small { display:block; font-style:italic; color:var(--leise); } #puzzle .pZeile button { width:36px; padding:0; }
+.pKnoepfe { display:flex; justify-content:center; } #puzzle .pKnoepfe button { flex:1 1 auto; min-width:0; padding:0 3px; min-height:42px; white-space:nowrap; font-size:12.5px; }
+body.puzzelt .leiste { display:none; }
+@media (max-width:900px) { body.puzzelt :is(header, .links, .blicke) { display:none; } }
+/* Meldungen beim Puzzeln oben */
 body:has(#puzzle:not([hidden])) #meldung { top:calc(62px + env(safe-area-inset-top)); bottom:auto; pointer-events:none; }
-html[data-theme=light] #puzzle .pTeil.gewaehlt { background:#cdeeea; }
 /* Breit oder Handy quer: Felder links neben dem Körper (gleiche Bedingung wie „breit“ in app.js) */
 @media (min-width:901px), (max-height:500px) and (min-width:600px) {
   .blatt, #karte, #ort, #bewegen, #puzzle { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); width:min(340px, 36vw); max-height:calc(100dvh - 130px); overflow-y:auto; }
@@ -154,18 +161,18 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
     <label class="zeile">Auseinander<input type="range" id="oAus" min="0" max="150" value="0"></label>
   </section>
   <section id="puzzle" class="feld" hidden data-hb-zurueck="#pZu" aria-label="Puzzle">
-    <div class="kopfzeile"><b>Puzzle <span id="pStand"></span></b><button type="button" id="pZu" aria-label="Puzzle beenden">✕</button></div>
+    <div class="kopfzeile" id="pKopf"><b>Puzzle</b><button type="button" id="pZu" aria-label="Puzzle beenden">✕</button></div>
     <div id="pWahl">
       <div class="reihe" id="pWer" role="group" aria-label="Körper"></div>
       <p class="klein" id="pFrauText">Die Frau gibt es nur in groben Teilen. Organe: Human Reference Atlas. Skelett, Becken, Muskeln, Adern und Nerven sind vom männlichen Körper in die weibliche Form eingepasst und zeigen keine weibliche Anatomie.</p>
       <div id="pNurMann"><label>Bereich <select id="pOrt"></select></label><div class="reihe" id="pFein" role="group" aria-label="Größe der Teile"></div></div>
       <div class="reihe" id="pEbenen" role="group" aria-label="Ebenen"></div>
       <div class="reihe"><button type="button" id="pSchwer" aria-pressed="false">Schwer: verdreht, ohne Schatten</button><button type="button" id="pStart">Puzzle starten</button></div>
+      <div id="pOnline"><button type="button" id="pOnlineKnopf">Auf allen Geräten speichern</button><div id="pCode" hidden></div></div>
     </div>
     <div id="pSpiel" hidden>
-      <div class="reihe"><button type="button" id="pTipp">Tipp</button><button type="button" id="pEin">Einsetzen</button><button type="button" id="pNeu">Neu</button><button type="button" id="pAnders">Auswahl</button></div>
-      <div class="reihe" id="pDrehen" hidden><button type="button" data-achse="y">↻ Drehen</button><button type="button" data-achse="x">⤵ Kippen</button><button type="button" data-achse="z">⟳ Rollen</button></div>
-      <div id="pListe"></div>
+      <div class="pZeile"><div><b id="pName"></b><small id="pLatein"></small></div><span id="pStand"></span><button type="button" id="pRaus" aria-label="Puzzle beenden">✕</button></div>
+      <div class="pKnoepfe hb-werk"><button type="button" id="pTipp">Tipp</button><button type="button" id="pDrehen">Drehen</button><button type="button" id="pKippen">Kippen</button><button type="button" id="pWeiter">Später</button><button type="button" id="pEin">Lösen</button><button type="button" id="pKarte">+ Karte</button><button type="button" id="pNeu">Von vorn</button><button type="button" id="pAnders">Auswahl</button></div>
     </div>
   </section>
   <div class="leiste hb-werk"><button type="button" data-blatt="orte" aria-expanded="false"><b><hb-z n="suchen"></hb-z></b> Körperteile</button><button type="button" data-blatt="ebenen" aria-expanded="false"><b><hb-z n="ebenen"></hb-z></b> Ebenen</button><button type="button" data-blatt="bewegen" aria-expanded="false"><b><hb-z n="gehen"></hb-z></b> Bewegen</button><button type="button" id="puzzleKnopf">Puzzle</button></div>

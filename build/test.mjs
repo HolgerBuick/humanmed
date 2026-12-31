@@ -273,35 +273,79 @@ await s.reload(); await bereit();
 await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });
 };
 teile.Puzzle = async ({ s, an }) => {
+// Server zum Speichern nachgestellt (wie lernstand.mjs: Version prüfen, sonst 409)
+const ablage = new Map(), kopf = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'x-version', 'access-control-allow-methods':'GET, PUT', 'access-control-expose-headers':'x-version' };
+const speicher = k => k.route('https://insel.tsoo.de/**', r => {
+  const q = r.request(), id = q.url().split('/').pop(), alt = ablage.get(id);
+  if (q.method() === 'OPTIONS') return r.fulfill({ status:204, headers:kopf });
+  if (q.method() === 'GET') return alt ? r.fulfill({ status:200, headers:{ ...kopf, 'x-version':alt.v }, body:alt.b }) : r.fulfill({ status:404, headers:kopf });
+  if ((q.headers()['x-version'] ?? '') !== (alt?.v ?? 'new')) return r.fulfill({ status:409, headers:kopf });
+  const v = 'v' + (+(alt?.v.slice(1) ?? 0) + 1); ablage.set(id, { v, b:q.postDataBuffer() }); return r.fulfill({ status:204, headers:{ ...kopf, 'x-version':v } });
+});
+await speicher(s.context());
 const vorher = await an();
-await s.click('#puzzleKnopf'); await erreichbar(s, '[data-wer], [data-fein], [data-pe], #pStart, #pZu');
-const spiele = async () => { await s.click('#pStart'); await s.waitForFunction(() => humanmed.puzzle.lauf?.rahmen); await s.waitForTimeout(1200); return s.evaluate(() => humanmed.puzzle.lauf.teile.length); };
-const zieheErstes = async () => {
-  await s.locator('.pTeil').first().click();
-  const [von, nach] = await s.evaluate(() => { const p = humanmed.puzzle.lauf.teile.find(q => q.netz && !q.da); return [humanmed.puzzle.bild(p.netz.position), humanmed.puzzle.bild(p.home)]; });
+await s.click('#puzzleKnopf'); await erreichbar(s, '[data-wer], [data-fein], [data-pe], #pStart, #pZu, #pOnlineKnopf');
+const warte = async seite => { await seite.waitForFunction('window.humanmed'); await seite.waitForFunction(() => humanmed.puzzle.lauf?.rahmen && humanmed.puzzle.teil); await seite.waitForTimeout(1200); };
+const spiele = async () => { await s.click('#pStart'); await warte(s); return s.evaluate(() => humanmed.puzzle.lauf.teile.length); };
+const lage = seite => seite.evaluate(() => { const t = humanmed.puzzle.teil; return [humanmed.puzzle.teilBild(), humanmed.puzzle.bild(t.home)]; });
+const da = seite => seite.evaluate(() => humanmed.puzzle.lauf.teile.filter(p => p.da).length);
+const ziehe = async () => {
+  const n = await da(s), [von, nach] = await lage(s);
   await s.mouse.move(von.x, von.y); await s.mouse.down(); await s.mouse.move(nach.x, nach.y, { steps:6 }); await s.mouse.up();
-  assert.match(await s.locator('#pStand').innerText(), /^1 \//, 'Teil rastet nicht ein');
+  assert.equal(await da(s), n + 1, 'Teil rastet nicht ein');
 };
 await s.setViewportSize({ width:1280, height:800 });
-assert.ok(await spiele() > 20, 'Handknochen fein'); await zieheErstes(); await s.screenshot({ path:process.env.BILD || '/tmp/puzzle-hand.png' });
+assert.ok(await spiele() > 20, 'Handknochen fein'); await ziehe(); await s.screenshot({ path:process.env.BILD || '/tmp/puzzle-hand.png' });
+// Körper drehen: Das lose Teil bleibt, wo es ist, und dreht sich nicht mit
+const sicht = () => s.evaluate(() => { const t = humanmed.puzzle.teil; const c = humanmed.steuerung.object; c.updateMatrixWorld(); const m = c.matrixWorldInverse.clone().multiply(t.netz.matrixWorld); return [...humanmed.puzzle.teilBild ? Object.values(humanmed.puzzle.teilBild()) : [], ...m.elements.slice(0, 3).map(x => x / Math.hypot(...m.elements.slice(0, 3)))].map(x => Math.round(x * 100) / 100 + 0); });
+const vorDrehen = await sicht();
+await s.mouse.move(400, 300); await s.mouse.down(); await s.mouse.move(620, 330, { steps:8 }); await s.mouse.up(); await s.waitForTimeout(1500);
+assert.deepEqual(await sicht(), vorDrehen, 'Teil dreht sich mit dem Körper');
+await s.click('[data-blick="0,0,1"]'); await s.waitForTimeout(800);
 await s.click('#pAnders'); await s.click('[data-fein="0"]'); await s.selectOption('#pOrt', ''); for (const e of ['muskeln','kreislauf','nerven','organe']) await s.click(`[data-pe="${e}"]`);
-const grob = await spiele(); assert.ok(grob > 40 && grob < 200, 'grob: ' + grob); await zieheErstes();
-for (let i = 0; i < 8; i++) { await s.locator('.pTeil').first().click(); await s.click('#pEin'); }
+const grob = await spiele(); assert.ok(grob > 40 && grob < 200, 'grob: ' + grob); await ziehe();
+for (let i = 0; i < 8; i++) await s.click('#pEin');
 await s.screenshot({ path:'/tmp/puzzle-ganz.png' });
-await s.click('#pAnders'); await s.click('[data-wer="frau"]'); assert.ok(await spiele() > 60, 'Frau'); await zieheErstes();
-for (let i = 0; i < 30; i++) { await s.locator('.pTeil').first().click(); await s.click('#pEin'); }
+await s.click('#pAnders'); await s.click('[data-wer="frau"]'); assert.ok(await spiele() > 60, 'Frau'); await ziehe();
+assert.equal(await s.locator('#pKarte').isVisible(), false);
+for (let i = 0; i < 30; i++) await s.click('#pEin');
 await s.screenshot({ path:'/tmp/puzzle-frau.png' });
-await s.setViewportSize({ width:390, height:780 }); await s.waitForTimeout(800); await erreichbar(s, '#pTipp, #pEin, #pNeu, #pAnders, #pZu, .leiste button'); await s.screenshot({ path:'/tmp/puzzle-handy.png' });
-await s.click('#pAnders'); await s.click('[data-wer="mann"]'); await s.click('#pSchwer'); await s.selectOption('#pOrt', 'fuss'); await spiele();
-await s.locator('.pTeil').first().click(); await s.click('[data-achse="x"]'); await s.screenshot({ path:'/tmp/puzzle-schwer.png' });
-await s.click('#pZu'); assert.equal(await an(), vorher, 'Ebenen nach dem Puzzle');
+// Lernliste aus der Lern-App als Puzzle, und zurück als Vormerkung
+await s.click('#pAnders'); await s.click('[data-wer="mann"]');
+await s.evaluate(() => { localStorage.setItem('hb:kartensets', JSON.stringify([{ id:'x', name:'Meine Knochen', ids:['skeletal-system/femur','skeletal-system/humerus','digestive-system/liver','x/gibtsnicht'] }])); });
+await s.click('#pZu'); await s.click('#puzzleKnopf'); await s.selectOption('#pOrt', 'set:x');
+assert.equal(await spiele(), 3, 'Lernliste'); await ziehe(); await s.click('#pKarte');
+assert.equal((await s.evaluate(() => JSON.parse(localStorage.getItem('hb:lernliste')))).length, 1);
+await s.click('#pAnders'); await s.selectOption('#pOrt', 'buch:digestive-system'); assert.ok(await spiele() > 8, 'ganzes Buch'); await ziehe();
+await s.click('#pAnders'); await s.selectOption('#pOrt', 'set:x');
+assert.match(await s.locator('#pStart').innerText(), /Weiterspielen \(1 /);
+await spiele(); assert.equal(await da(s), 1, 'Stand der Lernliste');
+// Anderswohin und zurück, schließen und neu öffnen: dasselbe Teil, derselbe Stand
+const name = await s.locator('#pName').innerText();
+await s.reload(); await warte(s);
+assert.equal(await s.locator('#pName').innerText(), name, 'Nach dem Neuladen'); assert.equal(await da(s), 1);
+await s.evaluate(() => { location.hash = '#s=skeletal-system/femur'; }); await s.waitForFunction(() => !humanmed.puzzle.spielt);
+await s.click('#puzzleKnopf'); await warte(s); assert.equal(await da(s), 1, 'Nach anderer Ansicht');
+// Online mit einem Code; ein zweites Gerät bekommt den Stand
+await s.click('#pAnders'); await s.click('#pOnlineKnopf'); await s.click('[data-code="neu"]');
+await s.waitForFunction(() => document.querySelector('#pOnlineKnopf').textContent.startsWith('✓'));
+const code = await s.evaluate(() => localStorage.getItem('hb:code')); assert.equal(code.length, 16); assert.equal(ablage.size, 1);
 const handy = await s.context().browser().newContext({ viewport:{ width:390, height:780 }, hasTouch:true, isMobile:true }), h = await handy.newPage();
-await h.goto(s.url()); await h.waitForFunction('window.humanmed'); await h.tap('#puzzleKnopf'); await h.tap('#pStart'); await h.waitForFunction(() => humanmed.puzzle.lauf?.rahmen); await h.waitForTimeout(1200);
-await h.locator('.pTeil').first().tap();
-const [von, nach] = await h.evaluate(() => { const p = humanmed.puzzle.lauf.teile.find(q => q.netz); return [humanmed.puzzle.bild(p.netz.position), humanmed.puzzle.bild(p.home)]; });
+await speicher(handy);
+await h.goto(s.url().split('#')[0]); await h.waitForFunction('window.humanmed'); await h.tap('#puzzleKnopf'); await h.tap('#pOnlineKnopf'); await h.fill('#pEingabe', code); await h.tap('[data-code="an"]');
+await h.waitForFunction(() => document.querySelector('#pStart').textContent.startsWith('Weiterspielen'), null, { timeout:15000 });
+await h.tap('#pStart'); await warte(h); assert.equal(await da(h), 1, 'Stand vom anderen Gerät');
+await erreichbar(h, '#pRaus, #pTipp, #pDrehen, #pWeiter, #pEin, #pKarte, #pAnders');
+assert.equal(await h.locator('.leiste').isVisible(), false);
+assert.ok(await h.evaluate(() => document.querySelector('#puzzle').getBoundingClientRect().height) < 130, 'Fenster beim Spielen zu groß');
+await h.screenshot({ path:'/tmp/puzzle-handy.png' });
+const [von, nach] = await lage(h);
 const cdp = await handy.newCDPSession(h), finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints:type === 'touchEnd' ? [] : [{ x, y }] });
 await finger('touchStart', von.x, von.y); for (let i = 1; i <= 6; i++) await finger('touchMove', von.x + (nach.x - von.x) * i / 6, von.y + (nach.y - von.y) * i / 6); await finger('touchEnd');
-await h.waitForFunction(() => humanmed.puzzle.lauf.teile.some(p => p.da), null, { timeout:10000 }); await h.screenshot({ path:'/tmp/puzzle-finger.png' }); await handy.close();
+await h.waitForFunction(() => humanmed.puzzle.lauf.teile.filter(p => p.da).length === 2, null, { timeout:10000 }); await h.screenshot({ path:'/tmp/puzzle-finger.png' });
+await h.tap('#pAnders'); await h.tap('#pSchwer'); await h.selectOption('#pOrt', 'fuss'); await h.tap('#pStart'); await warte(h); await h.tap('#pKippen'); await h.screenshot({ path:'/tmp/puzzle-schwer.png' });
+await h.tap('#pRaus'); await handy.close();
+await s.click('#pZu'); assert.equal(await an(), vorher, 'Ebenen nach dem Puzzle');
 };
 const wahl = Object.entries(teile).filter(([name]) => !process.argv[2] || name.startsWith(process.argv[2]));
 assert.ok(wahl.length, 'Diesen Teil gibt es nicht');

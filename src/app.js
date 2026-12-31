@@ -59,7 +59,7 @@ function groesse() {
   renderer.setSize(innerWidth, h, false);
   steuerung.rotateSpeed = .008 * h / (2 * Math.PI); // gleich schnell wie Cube Swap: je Bildpunkt derselbe Winkel
   knotenPx.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(16)) / h;
-  kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); neu();
+  kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); puzzle?.richte(); neu();
 }
 addEventListener('resize', () => neuEinpassen()); groesse();
 // Größe übernehmen; wer nicht selbst herangeholt oder verschoben hat, sieht wieder den ganzen Körper
@@ -70,7 +70,7 @@ function neuEinpassen() {
 
 function blick(richtung = [0,0,1], ziel, abstand) {
   // so weit weg, dass der ganze Körper zwischen Kopfzeile und Fußzeile passt
-  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 8 : 56, unten = nurBild() ? 8 : H < innerHeight ? 4 : kleinDrin() && !$('#karte').hidden ? 8 : H - $('.leiste').getBoundingClientRect().top + 6;
+  const H = renderer.domElement.clientHeight, oben = kleinDrin() || nurBild() ? 8 : 56, unten = nurBild() ? 8 : H < innerHeight ? 4 : kleinDrin() && !$('#karte').hidden ? 8 : H - ($('.leiste').getBoundingClientRect().top || H) + 6;
   const r = lauf?.rahmen ?? puzzle?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
@@ -781,7 +781,9 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
 }
 
 // ---------- Puzzle (puzzle.js) ----------
-puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel });
+puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel,
+  verweise:() => verweise ??= json('verweise.json').catch(f => { verweise = null; throw f; }),
+  keys:async paare => { const m = await eintraege(); return [...new Set(paare.map(([id, nr]) => m.get(kennung(ebenen[id], nr))).filter(Boolean))]; } });
 $('#puzzleKnopf').onclick = () => {
   if (!$('#puzzle').hidden) return $('#pZu').click();
   waehle(null); verlasse(); modus(null); schliesseBlaetter(); weg.clear(); nur = null; filtereAlle();
@@ -793,5 +795,6 @@ blick();
 await zeige('skelett', true);
 await vonLink();
 $('#laden').hidden = true;
+if (puzzle.offen && !location.hash) $('#puzzleKnopf').click(); // mitten im Spiel geschlossen: dort weiter
 anSeite('bereit', { dreht:true });
 window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
