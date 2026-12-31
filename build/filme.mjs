@@ -1,6 +1,6 @@
 // Dreht aus den Bewegungen (modelle/bewegungen.bin) kurze Filme für das gemeinsame Regal: So kann jede App sie zeigen, auch ohne 3D und ohne Netz.
 //   npm run seite && node build/filme.mjs [Kennung …]   ->  ../colab-knowledge-graph/buecher/moves/<Kennung>.webm und stand.json
-// Welche gedreht werden, steht dort in moves.txt. stand.json merkt sich, aus welcher Bewegung ein Film entstand; der Baukasten (tests/bezuege.py) meldet veraltete.
+// Welche gedreht werden, steht dort in moves.txt. stand.json merkt sich, aus welcher Bewegung ein Film entstand; die Konsole (tests/bezuege.py) meldet veraltete.
 import { createRequire } from 'module';
 import { spawn } from 'child_process';
 import { once } from 'events';

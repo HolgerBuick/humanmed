@@ -1,6 +1,6 @@
 // Puzzle: Ein Teil nach dem anderen, zufällig gewählt, an seinen Platz ziehen.
 // Das lose Teil hängt an der Kamera: Es dreht sich nicht mit, wenn man den Körper dreht.
-// Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus dem Baukasten).
+// Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus der Konsole).
 // Mann: die Teile des Modells selbst, grob (je Körperabschnitt) oder fein (jeder Knochen, Nerv, jede Ader).
 // Frau: eigenes Modell (frau/koerper.glb), nur grob.
 import * as THREE from 'three';
@@ -28,7 +28,7 @@ const WORT = s => s === 'l' ? 'links' : s === 'r' ? 'rechts' : '';
 
 export function bauePuzzle(app) {
   const { szene, kamera, renderer, steuerung, ebenen } = app;
-  // stand: { wahl, stände:{ schlüssel:{ t, da, weiter } }, weiter, offen }. Auf alle Geräte wandern wahl, stände und weiter (stand.js im Baukasten).
+  // stand: { wahl, stände:{ schlüssel:{ t, da, weiter } }, weiter, offen }. Auf alle Geräte wandern wahl, stände und weiter (stand.js in der Konsole).
   // weiter: Der Puzzle-Knopf führt gleich ins Spiel. offen: Die App wurde mitten im Spiel geschlossen (nur dieses Gerät).
   const stand = Object.assign({ wahl:{}, stände:{}, weiter:false, offen:false }, lese('humanmed-puzzle', {}));
   delete stand.sets; delete stand.t;   // von früher
@@ -42,7 +42,7 @@ export function bauePuzzle(app) {
     sichere();
   };
 
-  // ---------- Auf allen Geräten (stand.js aus dem Baukasten) ----------
+  // ---------- Auf allen Geräten (stand.js aus der Konsole) ----------
   // Kam etwas von einem anderen Gerät: neu lesen, ein laufendes Spiel nachziehen
   addEventListener('hb-stand', e => {
     if (e.detail.keys.includes('humanmed-puzzle')) {

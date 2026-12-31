@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # Die gemeinsamen Teile (Menü, Farben, Abgleich) liegen im Baukasten, für die Datei zum Herunterladen kommen sie mit hinein
+      # Die gemeinsamen Teile (Menü, Farben, Abgleich) liegen in der Konsole, für die Datei zum Herunterladen kommen sie mit hinein
       - uses: actions/checkout@v4
         with:
           repository: holgerbuick/baukasten

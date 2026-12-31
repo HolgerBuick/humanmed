@@ -46,7 +46,7 @@ steuerung.addEventListener('change', neu);
 // Auf breiten Bildschirmen stehen offene Felder links neben dem Körper (gleiche Bedingung wie in seite.html).
 const breit = matchMedia('(min-width:901px), (max-height:500px) and (min-width:600px)');
 // Auf schmalen endet die Bühne über dem offenen Feld, damit man den ganzen Körper sieht.
-// Klein eingebettet, etwa im Baukasten: Dort verdeckten die Knöpfe sonst den Körper. Größer gezogen kommen sie wieder.
+// Klein eingebettet, etwa in der Konsole: Dort verdeckten die Knöpfe sonst den Körper. Größer gezogen kommen sie wieder.
 const kleinDrin = () => document.documentElement.classList.contains('klein-drin');
 const nurBild = () => document.documentElement.classList.contains('nur-bild'); // Vollbild: alle Knöpfe weg
 const knotenPx = { value:0 }; // Lymphknoten: Mindestradius auf dem Bildschirm, je Längeneinheit Abstand zur Kamera
@@ -99,7 +99,7 @@ const TEILFARBEN = [[/^iris$/i, '#4a7f96'], [/^retina$/i, '#d9805f'], [/^cornea$
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };
 const auswahlModus = { value:0 };
 let vonAussen = false; // Das Gewählte kam über einen Link: dann wird es auch nach einer neuen Größe wieder eingepasst
-const geist = { value:0 };      // 1: Etwas ist gewählt, alles andere wird zu Glas (VERTRAG.md im Baukasten)
+const geist = { value:0 };      // 1: Etwas ist gewählt, alles andere wird zu Glas (VERTRAG.md in der Konsole)
 // Einzelansicht: Ausschnitt (von, bis) und Auseinanderziehen der Teile um eine Mitte
 const schnitt = { von:{ value:new THREE.Vector3(-999,-999,-999) }, bis:{ value:new THREE.Vector3(999,999,999) }, aus:{ value:0 }, mitte:{ value:new THREE.Vector3() } };
 const ebenen = {};
@@ -392,13 +392,13 @@ addEventListener('pointerup', ev => {
     const t = treffer(ev.clientX, ev.clientY), zeit = ev.timeStamp; // Zeit des Tippens, nicht des Rechnens: langsame Geräte
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
-    if (o) oeffne(o.ort, o.s); else if (t || !DRIN) { // im Baukasten gilt das Gewählte für alle Apps: ein Tipp daneben nimmt es nicht weg
+    if (o) oeffne(o.ort, o.s); else if (t || !DRIN) { // in der Konsole gilt das Gewählte für alle Apps: ein Tipp daneben nimmt es nicht weg
       waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); gesendet = ''; } } // nicht in die Mitte rücken: Man hat es ja vor sich; das tun nur die anderen Apps
   }
   start = null;
 });
 
-// ---------- Suche (Lupe oben: menue.js, im Baukasten fragt dessen Suchfeld dasselbe) ----------
+// ---------- Suche (Lupe oben: menue.js, in der Konsole fragt dessen Suchfeld dasselbe) ----------
 // Jeder Eintrag des gemeinsamen Regals steht einmal da, unter allen Namen aus den Büchern; dazu die Teile, die nur das Modell kennt, links und rechts einzeln.
 const fundName = x => titel(x.t) + (seite(x.t) ? ' · ' + seite(x.t) : ''), ebeneName = id => EBENEN.find(e => e[0] === id)[1];
 let register;
@@ -582,7 +582,7 @@ $('#laeufe').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-lauf]'); if (!b) return;
   const l = b.getAttribute('aria-pressed') === 'true' ? null : (await holeBewegungen())[b.dataset.lauf];
   sprung++; modus(l);
-  // Zu einer Krankheit gehört ihr Eintrag: Im Baukasten zeigt ihn die Bibliothek, allein führen die Knöpfe dorthin
+  // Zu einer Krankheit gehört ihr Eintrag: In der Konsole zeigt ihn die Bibliothek, allein führen die Knöpfe dorthin
   const key = l?.krankheit?.eintraege[0];
   if (!DRIN) imKasten(key); else if (key) sagKey(key);
 });
@@ -709,10 +709,10 @@ function vonHinten(teile) {
   }
   return hinten > 0;
 }
-// Rückweg: Steckt HumanMed in einer anderen Seite (Baukasten), erfährt sie, welcher Eintrag zum angetippten Teil gehört.
+// Rückweg: Steckt HumanMed in einer anderen Seite (Konsole), erfährt sie, welcher Eintrag zum angetippten Teil gehört.
 const DRIN = parent !== window, anSeite = (method, params = {}) => { if (DRIN) parent.postMessage({ jsonrpc:'2.0', method, params }, '*'); };
 let rueck; // Kennung des Teils → Eintrag
-// Allein führt der Knopf oben in den Baukasten, mit dem gewählten Eintrag (dort VERTRAG.md, „Gemeinsame Bedienung“).
+// Allein führt der Knopf oben in die Konsole, mit dem gewählten Eintrag (dort VERTRAG.md, „Gemeinsame Bedienung“).
 const imKasten = key => { $('#kKasten').hidden = DRIN; $('#kKasten').href = 'https://holgerbuick.github.io/baukasten/?apps=humanmed' + (key ? '#' + key : ''); };
 imKasten();
 async function eintraege() {
@@ -759,7 +759,7 @@ document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   schliesseBlaetter(); if (auf && blatt.id === 'bewegen') verlasse();
   if (auf && blatt.id !== 'menue') puzzle.ende();
   blatt.hidden = !auf;
-  if (!DRIN) { if (auf) waehle(null); } else $('#karte').hidden = auf || !gewaehlt; // im Baukasten bleibt die Markierung, nur die Karte macht Platz
+  if (!DRIN) { if (auf) waehle(null); } else $('#karte').hidden = auf || !gewaehlt; // in der Konsole bleibt die Markierung, nur die Karte macht Platz
   $('#ort').hidden = !ort || auf;
   document.querySelectorAll(`[data-blatt="${b.dataset.blatt}"]`).forEach(x => x.setAttribute('aria-expanded', auf));
   if (auf && blatt.id === 'bewegen') zeigeLaeufe();

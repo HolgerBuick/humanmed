@@ -12,23 +12,24 @@
 - `src/orte.js`: Einzelansichten (Kopf, Herz, Hand …); neue Ansichten nur dort eintragen. Nichts in der Bedienung darf seitlich gewischt werden müssen (der Test prüft das).
 - `src/gelenke.js`: Gelenkbaum (33 Gelenke) und Regel für den Schultergürtel, gemeinsam für App und `build/`. Nach Änderungen Modelle und Bewegungen neu erzeugen und in `sw.js` die Cache-Nummer erhöhen.
 - `src/puzzle.js`: Puzzle-Modus. Mann = Teile der App (grob nach Körperabschnitt oder jedes einzeln), Frau = `frau/koerper.glb` (nur grob, Namen in `src/frau-namen.js`, nicht in der heruntergeladenen Einzeldatei).
-- Puzzle-Stand: `localStorage` `humanmed-puzzle`, mit Code auf allen Geräten, live (`/baukasten/stand.js`; was mitgeht, steht dort im Verzeichnis und muss bei neuen Schlüsseln ergänzt werden). `aussehen.js`, `menue.js`, `stand.js` werden nicht kopiert, sondern von dort geladen. Austausch mit „Lernen“ über `hb:kartensets` und `hb:lernliste`: Baukasten `VERTRAG.md`, „Speichern und Abgleichen“.
+- Puzzle-Stand: `localStorage` `humanmed-puzzle`, mit Code auf allen Geräten, live (`/baukasten/stand.js`; was mitgeht, steht dort im Verzeichnis und muss bei neuen Schlüsseln ergänzt werden). `aussehen.js`, `menue.js`, `stand.js` werden nicht kopiert, sondern von dort geladen. Austausch mit „Lernen“ über `hb:kartensets` und `hb:lernliste`: Konsole `VERTRAG.md`, „Speichern und Abgleichen“.
 - `build/bewegungen.mjs`: erzeugt `modelle/bewegungen.bin` aus den BVH-Dateien der CMU.
 - Krankheits-Gänge: Hier steht nur, **wie** sich der Körper bewegt (`build/bewegungen.json`, `build/gangbilder.mjs`). **Was** es ist (Name, Merkmale, „kommt vor bei“, Herkunft, zugehörige Einträge) steht im Regal, `colab-knowledge-graph/buecher/moves/moves.txt` und `quellen/<buch>/moves.txt`; `npm run verweise` holt es nach `modelle/gaenge.json`.
-- `build/filme.mjs [Kennung …]`: dreht daraus die Filme fürs Regal (`buecher/moves/<Kennung>.webm`, für Lernen und Bibliothek). Nach jeder Änderung an einer solchen Bewegung, danach dort `python3 buecher/bauen.py`. Die Tagesprüfung des Baukastens merkt veraltete Filme (`stand.json`).
+- `build/filme.mjs [Kennung …]`: dreht daraus die Filme fürs Regal (`buecher/moves/<Kennung>.webm`, für Lernen und Bibliothek). Nach jeder Änderung an einer solchen Bewegung, danach dort `python3 buecher/bauen.py`. Die Tagesprüfung der Konsole merkt veraltete Filme (`stand.json`).
 - `build/modelle.mjs`: erzeugt `modelle/` aus den FBX-Dateien von Z-Anatomy, inklusive Gelenkzuordnung.
 - `build/lymphbahnen.mjs`: von Hand gesetzte, vereinfachte Lymphgefäße (nicht aus der Vorlage); nur diese Ebene neu: `node build/modelle.mjs ../quellen/za/Resources/Models/FBX lymphe`.
-- `build/verweise.mjs`: erzeugt `modelle/verweise.json` für Links von außen (`#s=paket/kennung`) und den Rückweg beim Antippen (`sagWeiter` in `src/app.js`), beides genutzt vom Baukasten.
+- `build/verweise.mjs`: erzeugt `modelle/verweise.json` für Links von außen (`#s=paket/kennung`) und den Rückweg beim Antippen (`sagWeiter` in `src/app.js`), beides genutzt von der Konsole.
 - `npm test`: Rauchtest im Browser, Teile laufen gleichzeitig; einzeln: `npm test -- Links`.
 - Lizenzangaben (LIZENZEN.md und im Menü der App) müssen erhalten bleiben.
 
-## Gehört zum Baukasten
+## Gehört zur Konsole
+**Vertrag** (Konsole, `VERTRAG.md`, „Die Konsole und ihre Apps“): Diese App läuft auch allein, wird aber zuerst für die Konsole entworfen und geprüft. Fertig ist sie erst, wenn sie dort läuft.
 Neue Teile oder Ansichten sind erst fertig, wenn dieser Lauf dort nichts mehr meldet.
-Alle Apps sind ein System (Zeichen, Knöpfe, Menü ⋯, „Als App installieren“, hell/dunkel): Sie sehen gleich aus und verhalten sich gleich, so auch der Lego-Knopf oben rechts (Klasse `bk-knopf`): dort `VERTRAG.md`, „Gemeinsame Bedienung“. Nicht nur hier ändern.
+Alle Apps sind ein System (Zeichen, Knöpfe, Menü ⋯, „Als App installieren“, hell/dunkel): Sie sehen gleich aus und verhalten sich gleich, so auch der Konsolen-Knopf oben rechts (Klasse `bk-knopf`): dort `VERTRAG.md`, „Gemeinsame Bedienung“. Nicht nur hier ändern.
 
-`HolgerBuick/baukasten` verbindet die Apps (welche: dort `katalog.json`); Module sprechen nur mit ihm, nie miteinander. Architektur und Schnittstelle: dort `VERTRAG.md` (Regeln) und `UEBERGABE.md` (Gründe, Offenes); vor Änderungen am Zusammenspiel lesen.
-Von hier nutzt er `#s=paket/kennung` in der Adresse, die Meldung `gewaehlt` beim Antippen und `modelle/verweise.json`: nicht umbenennen, ohne dort mitzuändern.
-Ändert sich `modelle/verweise.json` (neue Teile, neue Modelle), danach im Baukasten `python3 inhalte/bau.py` und `python3 tests/bezuege.py`, sonst kennt er die neuen Teile nicht.
+`HolgerBuick/baukasten` verbindet die Apps (welche: dort `katalog.json`); Module sprechen nur mit ihr, nie miteinander. Architektur und Schnittstelle: dort `VERTRAG.md` (Regeln) und `UEBERGABE.md` (Gründe, Offenes); vor Änderungen am Zusammenspiel lesen.
+Von hier nutzt sie `#s=paket/kennung` in der Adresse, die Meldung `gewaehlt` beim Antippen und `modelle/verweise.json`: nicht umbenennen, ohne dort mitzuändern.
+Ändert sich `modelle/verweise.json` (neue Teile, neue Modelle), danach in der Konsole `python3 inhalte/bau.py` und `python3 tests/bezuege.py`, sonst kennt sie die neuen Teile nicht.
 
 ## Suche
-Die Lupe oben (`<hb-suche>` aus `/baukasten/menue.js`) und das Suchfeld des Baukastens fragen beide `window.hbSuche` und finden dasselbe. Die Namen dafür baut `npm run verweise` (`modelle/suchworte.json`) aus den Büchern in `colab-knowledge-graph/buecher`; dort werden andere Namen gepflegt, nicht hier. Regeln: im Baukasten `VERTRAG.md`, „Ein Suchfeld für alles“.
+Die Lupe oben (`<hb-suche>` aus `/baukasten/menue.js`) und das Suchfeld der Konsole fragen beide `window.hbSuche` und finden dasselbe. Die Namen dafür baut `npm run verweise` (`modelle/suchworte.json`) aus den Büchern in `colab-knowledge-graph/buecher`; dort werden andere Namen gepflegt, nicht hier. Regeln: in der Konsole `VERTRAG.md`, „Ein Suchfeld für alles“.

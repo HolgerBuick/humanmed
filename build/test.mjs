@@ -203,7 +203,7 @@ await s.locator('#kNur').click(); await s.locator('#kZu').click(); assert.equal(
 await s.goto(url); await s.reload(); await bereit(); assert.equal(await s.locator('#karte').isVisible(), false); assert.equal(await an(), 'skelett');
 };
 teile.Eingebettet = async ({ s }) => {
-// Klein in einer anderen Seite (Baukasten): das Teil ist zu sehen statt der Knöpfe; größer gezogen ist alles da
+// Klein in einer anderen Seite (Konsole): das Teil ist zu sehen statt der Knöpfe; größer gezogen ist alles da
 await s.setContent(`<body style="margin:0"><script>post = []; weg = []; dreh = []; onmessage = ev => ev.data.method === 'offline' ? weg.push(ev.data.params) : ev.data.method === 'gedreht' ? dreh.push(ev.data.params.blick) : post.push([ev.data.method, ev.data.params.id].join(' ').trim())</script><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
 const f = await (await s.waitForSelector('iframe')).contentFrame();
 await f.waitForFunction(() => window.humanmed?.gewaehlt);
