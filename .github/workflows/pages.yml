@@ -21,7 +21,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci && npm run seite && rm -rf node_modules
+      # Die gemeinsamen Teile (Menü, Farben, Abgleich) liegen im Baukasten, für die Datei zum Herunterladen kommen sie mit hinein
+      - uses: actions/checkout@v4
+        with:
+          repository: holgerbuick/baukasten
+          path: _baukasten
+      - run: npm ci && BAUKASTEN=_baukasten npm run seite && rm -rf node_modules _baukasten
       - uses: actions/configure-pages@v5
         with:
           enablement: true

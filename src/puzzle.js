@@ -1,6 +1,6 @@
 // Puzzle: Ein Teil nach dem anderen, zufällig gewählt, an seinen Platz ziehen.
 // Das lose Teil hängt an der Kamera: Es dreht sich nicht mit, wenn man den Körper dreht.
-// Spielstand: auf dem Gerät und, mit dem gemeinsamen Code (anmeldung.js), auf dem Server.
+// Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus dem Baukasten).
 // Mann: die Teile des Modells selbst, grob (je Körperabschnitt) oder fein (jeder Knochen, Nerv, jede Ader).
 // Frau: eigenes Modell (frau/koerper.glb), nur grob.
 import * as THREE from 'three';
@@ -28,84 +28,50 @@ const WORT = s => s === 'l' ? 'links' : s === 'r' ? 'rechts' : '';
 
 export function bauePuzzle(app) {
   const { szene, kamera, renderer, steuerung, ebenen } = app;
-  // stand: { t, wahl, stände:{ schlüssel:{ t, da, weiter } }, sets:{ t, l }, weiter, offen }
-  // weiter: Der Puzzle-Knopf führt gleich ins Spiel. offen: Die App wurde mitten im Spiel geschlossen.
-  const stand = Object.assign({ t:0, wahl:{}, stände:{}, sets:{ t:0, l:[] }, weiter:false, offen:false }, lese('humanmed-puzzle', {}));
-  for (const [k, v] of Object.entries(stand.stände)) if (Array.isArray(v)) stand.stände[k] = { t:0, da:v };
+  // stand: { wahl, stände:{ schlüssel:{ t, da, weiter } }, weiter, offen }. Auf alle Geräte wandern wahl, stände und weiter (stand.js im Baukasten).
+  // weiter: Der Puzzle-Knopf führt gleich ins Spiel. offen: Die App wurde mitten im Spiel geschlossen (nur dieses Gerät).
+  const stand = Object.assign({ wahl:{}, stände:{}, weiter:false, offen:false }, lese('humanmed-puzzle', {}));
+  delete stand.sets; delete stand.t;   // von früher
+  const lernlisten = () => lese('hb:kartensets', []);   // aus „Lernen“
   const wahl = Object.assign({ wer:'mann', ort:'hand', fein:true, schwer:false, ebenen:['skelett'] }, stand.wahl); stand.wahl = wahl;
   let lauf = null, zug = null, sel = null, frauModell = null, start = 0, liste_ = null;
   const gruppe = new THREE.Group(), schatten = new THREE.Group(), ablage = new THREE.Group(); szene.add(gruppe, schatten); kamera.add(ablage);
   const sichere = () => schreibe('humanmed-puzzle', stand);
   const merke = () => {
     if (lauf) stand.stände[lauf.schluessel] = { t:Date.now(), da:lauf.teile.filter(p => p.da).map(p => p.id), weiter:sel?.id };
-    stand.t = Date.now(); sichere(); bald();
+    sichere();
   };
 
-  // ---------- Online (anmeldung.js) ----------
-  let uhr = 0, laeuft = null, fehler = false;
-  const bald = () => { clearTimeout(uhr); uhr = setTimeout(gleiche, 1500); };
-  function eigeneSets() {
-    const l = lese('hb:kartensets', null);
-    if (l && JSON.stringify(l) !== JSON.stringify(stand.sets.l)) { stand.sets = { t:Date.now(), l }; sichere(); }
-  }
-  function uebernimm(fremd) {
-    eigeneSets();
-    if (fremd) {
-      for (const [k, v] of Object.entries(fremd.stände ?? {})) if (!stand.stände[k] || v.t > stand.stände[k].t) {
-        stand.stände[k] = v;
-        if (lauf?.schluessel === k) { const da = new Set(v.da); for (const p of lauf.teile) { p.da = da.has(p.id); if (p.da) stelleHin(p); } if (sel?.da) naechstes(); else aktualisiere(); }
-      }
-      if (fremd.sets?.t > stand.sets.t) stand.sets = fremd.sets; // vor der Wahl: Sie kann eine dieser Listen meinen
-      if (fremd.t > stand.t) { Object.assign(wahl, fremd.wahl); stand.t = fremd.t; stand.weiter = fremd.weiter; }
-      if (!lauf && !feld.hidden) zeigeWahl();
-      sichere();
+  // ---------- Auf allen Geräten (stand.js aus dem Baukasten) ----------
+  // Kam etwas von einem anderen Gerät: neu lesen, ein laufendes Spiel nachziehen
+  addEventListener('hb-stand', e => {
+    if (e.detail.keys.includes('humanmed-puzzle')) {
+      const neu = lese('humanmed-puzzle', {});
+      Object.assign(wahl, neu.wahl); stand.weiter = !!neu.weiter; stand.stände = neu.stände ?? {};
+      const da = lauf && new Set(stand.stände[lauf.schluessel]?.da);
+      if (da && lauf.teile.some(p => p.da !== da.has(p.id))) { for (const p of lauf.teile) { p.da = da.has(p.id); if (p.da) stelleHin(p); } if (sel?.da) naechstes(); else aktualisiere(); }
     }
-    const { t, stände, sets, weiter } = stand;
-    return { t, wahl, stände, sets, weiter };
+    if (!lauf && !feld.hidden && e.detail.keys.some(k => k === 'humanmed-puzzle' || k === 'hb:kartensets')) zeigeWahl();
+  });
+  function zeigeCode() {
+    const s = window.hbStand?.status(); $('#pOnline').hidden = !s;
+    if (s) $('#pOnlineKnopf').textContent = s.zustand === 'aus' ? 'Auf allen Geräten speichern' : s.zustand === 'fehler' ? 'Auf allen Geräten: gerade nicht erreichbar' : '✓ Auf allen Geräten gespeichert';
   }
-  function gleiche() {
-    if (!window.hbAnmeldung?.code()) return Promise.resolve(false);
-    return laeuft ??= hbAnmeldung.gleiche('puzzle', uebernimm).then(() => { fehler = false; return true; }, f => { console.warn(f); fehler = true; return false; })
-      .finally(() => { laeuft = null; zeigeCode(); });
-  }
-  addEventListener('online', () => gleiche());
-  document.addEventListener('visibilitychange', () => { if (window.hbAnmeldung?.code()) gleiche(); });
-  addEventListener('storage', ev => { if (ev.key === 'hb:code') { zeigeCode(); gleiche(); } if (ev.key === 'hb:kartensets') { eigeneSets(); if (!lauf && !feld.hidden) zeigeWahl(); } });
-  function zeigeCode(eingabe) {
-    const feldC = $('#pCode'), A = window.hbAnmeldung; if (!A) { $('#pOnline').hidden = true; return; }
-    const c = A.code();
-    $('#pOnlineKnopf').textContent = c ? (fehler ? 'Online speichern: gerade nicht erreichbar' : '✓ Wird online gespeichert') : 'Auf allen Geräten speichern';
-    if (feldC.hidden && !eingabe) return;
-    if (feldC.dataset.an === c && !eingabe) return;
-    feldC.dataset.an = c;
-    feldC.innerHTML = c
-      ? `<p class="klein">Dein Code für alle Apps: <b>${A.zeige(c)}</b>. Gib ihn auf dem anderen Gerät ein. Wer ihn kennt, sieht deinen Stand.</p><div class="reihe"><button type="button" data-code="kopie">Code kopieren</button><button type="button" data-code="ab">Überall abmelden</button></div>`
-      : '<p class="klein">Ohne Konto: ein Code für alle Apps. Hast du schon einen (aus „Lernen“), gib ihn ein.</p><input id="pEingabe" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM-NPQR" aria-label="Code"><div class="reihe"><button type="button" data-code="an">Verbinden</button><button type="button" data-code="neu">Neuen Code erstellen</button></div>';
-  }
-  $('#pOnlineKnopf').onclick = () => { $('#pCode').hidden = !$('#pCode').hidden; $('#pCode').dataset.an = '?'; zeigeCode(); };
-  $('#pCode').onclick = async ev => {
-    const a = ev.target.closest('button')?.dataset.code, A = window.hbAnmeldung; if (!a) return;
-    if (a === 'kopie') return navigator.clipboard?.writeText(A.zeige(A.code())).then(() => app.melde('Code kopiert.'), () => app.melde('Kopieren ging nicht.'));
-    if (a === 'ab') { A.setze(''); $('#pCode').dataset.an = '?'; return zeigeCode(); }
-    const c = a === 'neu' ? A.neu() : A.lies($('#pEingabe').value);
-    if (!c) return app.melde('Ein Code hat 16 Zeichen (nie O, I, 0 oder 1).', 4000);
-    A.setze(c); if (!await gleiche()) app.melde('Der Server ist gerade nicht erreichbar. Es wird später gespeichert.', 4000);
-    zeigeCode(true);
-  };
+  $('#pOnlineKnopf').onclick = () => window.hbStand.oeffne();
+  addEventListener('hb-stand-status', zeigeCode);
 
   // ---------- Feld ----------
   const feld = $('#puzzle');
   const knopf = (attr, wert, text, an) => `<button type="button" data-${attr}="${wert}" aria-pressed="${an}">${text}</button>`;
-  const setVon = id => stand.sets.l.find(x => x.id === id);
+  const setVon = id => lernlisten().find(x => x.id === id);
   const schluesselVon = w => w.wer === 'frau' ? ['frau', '', [...w.ebenen].sort()].join(':')
     : /^(set|buch):/.test(w.ort) ? w.ort : ['mann', [w.ort, +w.fein], [...w.ebenen].sort()].join(':');
   function zeigeWahl() {
-    eigeneSets();
     const frau = wahl.wer === 'frau';
     const gruppeVon = (name, l) => l.length ? `<optgroup label="${name}">${l.join('')}</optgroup>` : '';
     const opt = (v, n) => `<option value="${v}">${String(n).replace(/[<&]/g, ' ')}</option>`;
     $('#pOrt').innerHTML = opt('', 'Ganzer Mensch') + app.ORTE.map(o => opt(o.id, o.name)).join('')
-      + gruppeVon('Meine Lernlisten', stand.sets.l.map(x => opt('set:' + x.id, `${x.name} (${x.ids.length})`)))
+      + gruppeVon('Meine Lernlisten', lernlisten().map(x => opt('set:' + x.id, `${x.name} (${x.ids.length})`)))
       + gruppeVon('Ganze Bücher', Object.entries(BUECHER).map(([id, n]) => opt('buch:' + id, n)));
     $('#pWer').innerHTML = knopf('wer','mann','Mann',!frau) + knopf('wer','frau','Frau',frau);
     $('#pNurMann').hidden = frau; $('#pFrauText').hidden = !frau;
@@ -407,7 +373,7 @@ export function bauePuzzle(app) {
   let vorher = null; // Ebenen vor dem Puzzle
   function oeffne() {
     vorher ??= app.EBENEN.map(([id]) => id).filter(id => ebenen[id]?.an);
-    feld.hidden = false; ansicht(false); zeigeWahl(); gleiche();
+    feld.hidden = false; ansicht(false); zeigeWahl();
     if (stand.weiter) beginne();
   }
   // bleibt: nur zurück zur Auswahl. Der Spielstand bleibt in jedem Fall.
@@ -423,9 +389,8 @@ export function bauePuzzle(app) {
   }
   // ✕: ganz hinaus; der Puzzle-Knopf zeigt danach wieder die Auswahl
   $('#pZu').onclick = $('#pRaus').onclick = () => { const hatte = lauf; stand.weiter = false; ende(); sichere(); app.groesse(); if (hatte) app.blick(); };
-  eigeneSets(); gleiche();
 
-  return { oeffne, ende, richte, get offen() { return stand.offen; }, gleiche, get teil() { return sel; }, teilBild, get spielt() { return !!lauf; }, get rahmen() { return lauf?.rahmen; },
+  return { oeffne, ende, richte, get offen() { return stand.offen; }, get teil() { return sel; }, teilBild, get spielt() { return !!lauf; }, get rahmen() { return lauf?.rahmen; },
     zeigt:(id, nr) => !lauf || zu.has(id + nr), deck:id => lauf ? (id === 'haut' ? 12 : 100) : undefined,
     get lauf() { return lauf; }, bild };
 }

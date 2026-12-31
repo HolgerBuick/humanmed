@@ -8,7 +8,8 @@ import assert from 'assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const typ = { '.html':'text/html', '.js':'text/javascript', '.json':'application/json', '.png':'image/png', '.webmanifest':'application/manifest+json' };
 const server = http.createServer((q, a) => {
-  let p = path.join(process.cwd(), q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  // Wie auf GitHub Pages: /baukasten/ ist das Nachbarprojekt
+  let p = q.url.split('?')[0]; p = p.startsWith('/baukasten/') ? path.join(process.cwd(), '..', p) : path.join(process.cwd(), p); if (p.endsWith('/')) p += 'index.html';
   if (!fs.existsSync(p)) { a.writeHead(404); return a.end(); }
   a.writeHead(200, { 'content-type':typ[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(a);
 });
@@ -275,8 +276,11 @@ await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="nerven"]'); 
 teile.Puzzle = async ({ s, an }) => {
 // Server zum Speichern nachgestellt (wie lernstand.mjs: Version prüfen, sonst 409)
 const ablage = new Map(), kopf = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'x-version', 'access-control-allow-methods':'GET, PUT', 'access-control-expose-headers':'x-version' };
-const speicher = k => k.route('https://insel.tsoo.de/**', r => {
-  const q = r.request(), id = q.url().split('/').pop(), alt = ablage.get(id);
+const speicher = k => k.route('https://insel.tsoo.de/**', async r => {
+  const q = r.request(), u = new URL(q.url()), id = u.pathname.split('/').pop();
+  // ?wait: erst antworten, wenn ein anderes Gerät etwas gespeichert hat
+  if (q.method() === 'GET' && u.searchParams.has('wait')) { const v = q.headers()['x-version']; for (let i = 0; i < 100 && ablage.get(id)?.v === v; i++) await new Promise(ja => setTimeout(ja, 250)); }
+  const alt = ablage.get(id);
   if (q.method() === 'OPTIONS') return r.fulfill({ status:204, headers:kopf });
   if (q.method() === 'GET') return alt ? r.fulfill({ status:200, headers:{ ...kopf, 'x-version':alt.v }, body:alt.b }) : r.fulfill({ status:404, headers:kopf });
   if ((q.headers()['x-version'] ?? '') !== (alt?.v ?? 'new')) return r.fulfill({ status:409, headers:kopf });
@@ -327,12 +331,12 @@ assert.equal(await s.locator('#pName').innerText(), name, 'Nach dem Neuladen'); 
 await s.evaluate(() => { location.hash = '#s=skeletal-system/femur'; }); await s.waitForFunction(() => !humanmed.puzzle.spielt);
 await s.click('#puzzleKnopf'); await warte(s); assert.equal(await da(s), 1, 'Nach anderer Ansicht');
 // Online mit einem Code; ein zweites Gerät bekommt den Stand
-await s.click('#pAnders'); await s.click('#pOnlineKnopf'); await s.click('[data-code="neu"]');
-await s.waitForFunction(() => document.querySelector('#pOnlineKnopf').textContent.startsWith('✓'));
-const code = await s.evaluate(() => localStorage.getItem('hb:code')); assert.equal(code.length, 16); assert.equal(ablage.size, 1);
+await s.click('#pAnders'); await s.click('#pOnlineKnopf'); await s.getByRole('button', { name:'Neuen Code erstellen' }).click();
+await s.getByText('Alles ist abgeglichen').waitFor(); await s.getByRole('button', { name:'Schließen' }).last().click();
+const code = await s.evaluate(() => localStorage.getItem('hb:code')); assert.equal(code.length, 16); assert.ok(ablage.size >= 1);
 const handy = await s.context().browser().newContext({ viewport:{ width:390, height:780 }, hasTouch:true, isMobile:true }), h = await handy.newPage();
 await speicher(handy);
-await h.goto(s.url().split('#')[0]); await h.waitForFunction('window.humanmed'); await h.tap('#puzzleKnopf'); await h.tap('#pOnlineKnopf'); await h.fill('#pEingabe', code); await h.tap('[data-code="an"]');
+await h.goto(s.url().split('#')[0]); await h.waitForFunction('window.humanmed'); await h.tap('#puzzleKnopf'); await h.tap('#pOnlineKnopf'); await h.getByLabel('Code vom anderen Gerät').fill(code); await h.getByRole('button', { name:'Verbinden', exact:true }).tap(); await h.getByText('Alles ist abgeglichen').waitFor(); await h.locator('dialog.hb-stand .hb-zu').tap();
 await h.waitForFunction(() => document.querySelector('#pStart').textContent.startsWith('Weiterspielen'), null, { timeout:15000 });
 await h.tap('#pStart'); await warte(h); assert.equal(await da(h), 1, 'Stand vom anderen Gerät');
 await erreichbar(h, '#pRaus, #pTipp, #pDrehen, #pWeiter, #pEin, #pKarte, #pAnders');
@@ -344,8 +348,14 @@ const cdp = await handy.newCDPSession(h), finger = (type, x, y) => cdp.send('Inp
 await finger('touchStart', von.x, von.y); for (let i = 1; i <= 6; i++) await finger('touchMove', von.x + (nach.x - von.x) * i / 6, von.y + (nach.y - von.y) * i / 6); await finger('touchEnd');
 await h.waitForFunction(() => humanmed.puzzle.lauf.teile.filter(p => p.da).length === 2, null, { timeout:10000 }); await h.screenshot({ path:'/tmp/puzzle-finger.png' });
 await h.tap('#pAnders'); await h.tap('#pSchwer'); await h.selectOption('#pOrt', 'fuss'); await h.tap('#pStart'); await warte(h); await h.tap('#pKippen'); await h.screenshot({ path:'/tmp/puzzle-schwer.png' });
-await h.tap('#pRaus'); await handy.close();
-await s.click('#pZu'); assert.equal(await an(), vorher, 'Ebenen nach dem Puzzle');
+// Live: Was am Handy eingesetzt wird, erscheint am Rechner, ohne Neuladen
+await h.tap('#pAnders'); await h.tap('#pSchwer'); await h.selectOption('#pOrt', 'set:x');
+await s.waitForFunction(() => document.querySelector('#pOrt').value === 'set:x', null, { timeout:30000 });   // schon die Wahl kommt herüber
+await s.click('#pStart'); await warte(s);
+const bisher = await da(s); await h.tap('#pStart'); await warte(h); await h.tap('#pEin');
+await s.waitForFunction(n => humanmed.puzzle.lauf.teile.filter(p => p.da).length > n, bisher, { timeout:30000 });
+await h.tap('#pRaus'); await handy.close(); await s.click('#pRaus');   // beendet das Puzzle
+assert.equal(await an(), vorher, 'Ebenen nach dem Puzzle');
 };
 const wahl = Object.entries(teile).filter(([name]) => !process.argv[2] || name.startsWith(process.argv[2]));
 assert.ok(wahl.length, 'Diesen Teil gibt es nicht');

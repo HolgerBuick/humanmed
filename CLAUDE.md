@@ -12,7 +12,7 @@
 - `src/orte.js`: Einzelansichten (Kopf, Herz, Hand …); neue Ansichten nur dort eintragen. Nichts in der Bedienung darf seitlich gewischt werden müssen (der Test prüft das).
 - `src/gelenke.js`: Gelenkbaum (33 Gelenke) und Regel für den Schultergürtel, gemeinsam für App und `build/`. Nach Änderungen Modelle und Bewegungen neu erzeugen und in `sw.js` die Cache-Nummer erhöhen.
 - `src/puzzle.js`: Puzzle-Modus. Mann = Teile der App (grob nach Körperabschnitt oder jedes einzeln), Frau = `frau/koerper.glb` (nur grob, Namen in `src/frau-namen.js`, nicht in der heruntergeladenen Einzeldatei).
-- Puzzle-Stand: `localStorage` `humanmed-puzzle`, mit Code auch auf dem Server (`anmeldung.js` aus dem Baukasten, unverändert). Austausch mit „Lernen“ über `hb:kartensets` und `hb:lernliste`: Baukasten `VERTRAG.md`, „Ein Code für alle Apps“.
+- Puzzle-Stand: `localStorage` `humanmed-puzzle`, mit Code auf allen Geräten, live (`/baukasten/stand.js`; was mitgeht, steht dort im Verzeichnis und muss bei neuen Schlüsseln ergänzt werden). `aussehen.js`, `menue.js`, `stand.js` werden nicht kopiert, sondern von dort geladen. Austausch mit „Lernen“ über `hb:kartensets` und `hb:lernliste`: Baukasten `VERTRAG.md`, „Speichern und Abgleichen“.
 - `build/bewegungen.mjs`: erzeugt `modelle/bewegungen.bin` aus den BVH-Dateien der CMU.
 - Krankheits-Gänge: Hier steht nur, **wie** sich der Körper bewegt (`build/bewegungen.json`, `build/gangbilder.mjs`). **Was** es ist (Name, Merkmale, „kommt vor bei“, Herkunft, zugehörige Einträge) steht im Regal, `colab-knowledge-graph/buecher/moves/moves.txt` und `quellen/<buch>/moves.txt`; `npm run verweise` holt es nach `modelle/gaenge.json`.
 - `build/filme.mjs [Kennung …]`: dreht daraus die Filme fürs Regal (`buecher/moves/<Kennung>.webm`, für Lernen und Bibliothek). Nach jeder Änderung an einer solchen Bewegung, danach dort `python3 buecher/bauen.py`. Die Tagesprüfung des Baukastens merkt veraltete Filme (`stand.json`).
@@ -31,4 +31,4 @@ Von hier nutzt er `#s=paket/kennung` in der Adresse, die Meldung `gewaehlt` beim
 Ändert sich `modelle/verweise.json` (neue Teile, neue Modelle), danach im Baukasten `python3 inhalte/bau.py` und `python3 tests/bezuege.py`, sonst kennt er die neuen Teile nicht.
 
 ## Suche
-Die Lupe oben (`<hb-suche>` aus `menue.js`) und das Suchfeld des Baukastens fragen beide `window.hbSuche` und finden dasselbe. Die Namen dafür baut `npm run verweise` (`modelle/suchworte.json`) aus den Büchern in `colab-knowledge-graph/buecher`; dort werden andere Namen gepflegt, nicht hier. Regeln: im Baukasten `VERTRAG.md`, „Ein Suchfeld für alles“.
+Die Lupe oben (`<hb-suche>` aus `/baukasten/menue.js`) und das Suchfeld des Baukastens fragen beide `window.hbSuche` und finden dasselbe. Die Namen dafür baut `npm run verweise` (`modelle/suchworte.json`) aus den Büchern in `colab-knowledge-graph/buecher`; dort werden andere Namen gepflegt, nicht hier. Regeln: im Baukasten `VERTRAG.md`, „Ein Suchfeld für alles“.

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1320">
-<script src="aussehen.js"></script>
-<script src="menue.js"></script>
-<script src="anmeldung.js"></script>
+<script src="/baukasten/aussehen.js"></script>
+<script src="/baukasten/stand.js" data-app="humanmed"></script>
+<script src="/baukasten/menue.js"></script>
 <meta name="description" content="HumanMed: der menschliche Körper in 3D. Skelett, Muskeln, Kreislauf, Nerven und Organe ansehen, antippen und bewegen.">
 <title>HumanMed · Der Körper in 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -68,8 +68,7 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 #pWahl .reihe, #pSpiel .reihe { margin:0 0 8px; } #pWahl p { margin:0 0 8px; } #puzzle button { min-height:36px; padding:0 10px; font-size:13px; }
 #pOrt { width:100%; min-height:36px; margin:2px 0 8px; border:1px solid var(--rand); border-radius:8px; background:var(--fl); color:var(--text); font:inherit; }
 #pStart { flex:1; border-color:var(--akzent); }
-#pOnline button { width:100%; } #pCode .reihe button { width:auto; flex:1; } #pCode p { margin:8px 0; }
-#pCode input { width:100%; min-height:40px; margin:0 0 8px; padding:0 10px; border:1px solid var(--rand); border-radius:8px; background:var(--fl); color:var(--text); font:inherit; }
+#pOnline button { width:100%; }
 /* Beim Spielen bleibt nur das Nötigste: Name, Stand und wenige Knöpfe, ohne Tafel */
 #puzzle.spielt { background:none; border:0; box-shadow:none; backdrop-filter:none; padding:0 8px; gap:0; max-height:none; overflow:visible; }
 #puzzle.spielt #pKopf { display:none; }
@@ -168,7 +167,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
       <div id="pNurMann"><label>Bereich <select id="pOrt"></select></label><div class="reihe" id="pFein" role="group" aria-label="Größe der Teile"></div></div>
       <div class="reihe" id="pEbenen" role="group" aria-label="Ebenen"></div>
       <div class="reihe"><button type="button" id="pSchwer" aria-pressed="false">Schwer: verdreht, ohne Schatten</button><button type="button" id="pStart">Puzzle starten</button></div>
-      <div id="pOnline"><button type="button" id="pOnlineKnopf">Auf allen Geräten speichern</button><div id="pCode" hidden></div></div>
+      <div id="pOnline"><button type="button" id="pOnlineKnopf">Auf allen Geräten speichern</button></div>
     </div>
     <div id="pSpiel" hidden>
       <div class="pZeile"><div><b id="pName"></b><small id="pLatein"></small></div><span id="pStand"></span><button type="button" id="pRaus" aria-label="Puzzle beenden">✕</button></div>
