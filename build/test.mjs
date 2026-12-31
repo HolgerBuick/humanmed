@@ -273,6 +273,39 @@ await kontext.setOffline(true);
 await s.reload(); await bereit();
 await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });
 };
+// Erkennen: Ein Teil blinkt, vier Namen aus derselben Ebene stehen zur Wahl
+teile.Erkennen = async ({ s }) => {
+const frage = () => s.evaluate(() => { const l = humanmed.puzzle.lauf, t = humanmed.puzzle.teil; return { richtig:t && l.optionen.indexOf(t), namen:l.optionen.map(o => o.stamm), ebenen:l.optionen.map(o => o.ebene) }; });
+const antworten = s.locator('#pAntworten button'), stand = () => s.locator('#pStand').innerText();
+const spiele = async () => { await s.click('#pStart'); await s.waitForFunction(() => humanmed.puzzle.lauf && humanmed.puzzle.teil); await s.waitForTimeout(1500); };
+const pruefe = async was => {
+  const f = await frage();
+  assert.equal(f.namen.length, 4, was); assert.equal(new Set(f.namen).size, 4, was + ': doppelte Namen ' + f.namen);
+  assert.equal(new Set(f.ebenen).size, 1, was + ': gemischte Ebenen ' + f.ebenen);
+  assert.deepEqual(await antworten.allInnerTexts(), f.namen);
+  return f;
+};
+await s.click('#puzzleKnopf'); await s.click('[data-art="raten"]'); await s.click('[data-pe="organe"]'); await s.click('[data-pe="muskeln"]'); await s.selectOption('#pOrt', '');
+await spiele();
+for (let i = 0; i < 6; i++) { await pruefe('Mann ' + i); await s.click('#pWeiter'); }
+await erreichbar(s, '[data-antwort], #pWeiter, #pAnders, #pRaus');
+await s.setViewportSize({ width:844, height:390 }); await erreichbar(s, '[data-antwort], #pWeiter, #pAnders, #pRaus'); await s.setViewportSize({ width:390, height:780 });
+let f = await pruefe('falsch'); await antworten.nth((f.richtig + 1) % 4).click();
+assert.match(await s.locator('#pName').innerText(), /✗ Das war:/); assert.equal(await s.locator('#pAntworten .falsch').count(), 1); assert.equal(await s.locator('#pAntworten .richtig').count(), 1);
+assert.match(await stand(), /^0 /); await s.click('#pWeiter');
+f = await pruefe('richtig'); await antworten.nth(f.richtig).click(); assert.match(await stand(), /^1 /);
+await s.waitForFunction(() => !document.querySelector('#pAntworten button:disabled')); // von selbst weiter
+await s.screenshot({ path:'/tmp/erkennen.png' });
+// Frau, Lernliste und ganzes Buch
+await s.click('#pAnders'); assert.match(await s.locator('#pStart').innerText(), /Weiterspielen \(1 erkannt/);
+await s.click('[data-wer="frau"]'); await spiele(); await pruefe('Frau');
+await s.click('#pAnders'); await s.click('[data-wer="mann"]'); await s.selectOption('#pOrt', 'buch:digestive-system'); await spiele(); await pruefe('Buch');
+await s.evaluate(() => localStorage.setItem('hb:kartensets', JSON.stringify([{ id:'x', name:'Knochen', ids:['skeletal-system/femur'] }])));
+await s.click('#pAnders'); await s.click('#pZu'); await s.click('#puzzleKnopf'); await s.selectOption('#pOrt', 'set:x'); await spiele();
+f = await pruefe('Lernliste'); await antworten.nth(f.richtig).click();
+await s.waitForFunction(() => /Geschafft/.test(document.querySelector('#pName').textContent));
+assert.equal(await antworten.count(), 0);
+};
 teile.Puzzle = async ({ s, an }) => {
 // Server zum Speichern nachgestellt (wie lernstand.mjs: Version prüfen, sonst 409)
 const ablage = new Map(), kopf = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'x-version', 'access-control-allow-methods':'GET, PUT', 'access-control-expose-headers':'x-version' };
@@ -308,6 +341,11 @@ assert.deepEqual(await sicht(), vorDrehen, 'Teil dreht sich mit dem Körper');
 await s.click('[data-blick="0,0,1"]'); await s.waitForTimeout(800);
 await s.click('#pAnders'); await s.click('[data-fein="0"]'); await s.selectOption('#pOrt', ''); for (const e of ['muskeln','kreislauf','nerven','organe']) await s.click(`[data-pe="${e}"]`);
 const grob = await spiele(); assert.ok(grob > 40 && grob < 200, 'grob: ' + grob); await ziehe();
+// „Lösen“: Das Teil fliegt hin, erst dann zeigt es der Körper
+await s.click('#pEin');
+const flug = await s.evaluate(() => { const p = humanmed.puzzle.lauf.teile.find(q => q.fliegt); return p && [p.da, p.nrn.some(([e, n]) => humanmed.puzzle.zeigt(e, n))]; });
+assert.deepEqual(flug, [true, false], 'Teil fliegt nicht');
+await s.waitForFunction(() => !humanmed.puzzle.lauf.teile.some(q => q.fliegt));
 for (let i = 0; i < 8; i++) await s.click('#pEin');
 await s.screenshot({ path:'/tmp/puzzle-ganz.png' });
 await s.click('#pAnders'); await s.click('[data-wer="frau"]'); assert.ok(await spiele() > 60, 'Frau'); await ziehe();

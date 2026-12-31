@@ -75,6 +75,12 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 .pZeile { display:flex; align-items:center; gap:10px; margin:0 4px 6px; text-shadow:0 0 6px var(--fl); } .pZeile div { flex:1; min-width:0; line-height:1.2; }
 .pZeile small { display:block; font-style:italic; color:var(--leise); } #puzzle .pZeile button { width:36px; padding:0; }
 .pKnoepfe { display:flex; justify-content:center; } #puzzle .pKnoepfe button { flex:1 1 auto; min-width:0; padding:0 3px; min-height:42px; white-space:nowrap; font-size:12.5px; }
+/* Erkennen: vier Antworten, immer zwei nebeneinander */
+#pAntworten { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:0 0 6px; }
+#puzzle #pAntworten button { min-height:46px; padding:4px 8px; line-height:1.2; overflow-wrap:anywhere; hyphens:auto; }
+#puzzle #pAntworten button:disabled { cursor:default; opacity:.55; color:inherit; }
+#puzzle #pAntworten button.richtig { opacity:1; border-color:#3ddc84; background:#14532d; color:#fff; }
+#puzzle #pAntworten button.falsch { opacity:1; border-color:#ff6b6b; background:#7f1d1d; color:#fff; }
 body.puzzelt .leiste { display:none; }
 @media (max-width:900px) { body.puzzelt :is(header, .links, .blicke) { display:none; } }
 /* Meldungen beim Puzzeln oben */
@@ -162,6 +168,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   <section id="puzzle" class="feld" hidden data-hb-zurueck="#pZu" aria-label="Puzzle">
     <div class="kopfzeile" id="pKopf"><b>Puzzle</b><button type="button" id="pZu" aria-label="Puzzle beenden">✕</button></div>
     <div id="pWahl">
+      <div class="reihe" id="pArt" role="group" aria-label="Spiel"></div>
       <div class="reihe" id="pWer" role="group" aria-label="Körper"></div>
       <p class="klein" id="pFrauText">Die Frau gibt es nur in groben Teilen. Organe: Human Reference Atlas. Skelett, Becken, Muskeln, Adern und Nerven sind vom männlichen Körper in die weibliche Form eingepasst und zeigen keine weibliche Anatomie.</p>
       <div id="pNurMann"><label>Bereich <select id="pOrt"></select></label><div class="reihe" id="pFein" role="group" aria-label="Größe der Teile"></div></div>
@@ -171,6 +178,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
     </div>
     <div id="pSpiel" hidden>
       <div class="pZeile"><div><b id="pName"></b><small id="pLatein"></small></div><span id="pStand"></span><button type="button" id="pRaus" aria-label="Puzzle beenden">✕</button></div>
+      <div id="pAntworten" role="group" aria-label="Was ist das?" hidden></div>
       <div class="pKnoepfe hb-werk"><button type="button" id="pTipp">Tipp</button><button type="button" id="pDrehen">Drehen</button><button type="button" id="pKippen">Kippen</button><button type="button" id="pWeiter">Später</button><button type="button" id="pEin">Lösen</button><button type="button" id="pKarte">+ Karte</button><button type="button" id="pNeu">Von vorn</button><button type="button" id="pAnders">Auswahl</button></div>
     </div>
   </section>

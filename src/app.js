@@ -781,7 +781,7 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
 }
 
 // ---------- Puzzle (puzzle.js) ----------
-puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel,
+puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel, vonHinten,
   verweise:() => verweise ??= json('verweise.json').catch(f => { verweise = null; throw f; }),
   keys:async paare => { const m = await eintraege(); return [...new Set(paare.map(([id, nr]) => m.get(kennung(ebenen[id], nr))).filter(Boolean))]; } });
 $('#puzzleKnopf').onclick = () => {

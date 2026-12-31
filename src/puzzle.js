@@ -1,12 +1,18 @@
 // Puzzle: Ein Teil nach dem anderen, zufällig gewählt, an seinen Platz ziehen.
 // Das lose Teil hängt an der Kamera: Es dreht sich nicht mit, wenn man den Körper dreht.
+<<<<<<< Updated upstream
 // Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus der Konsole).
+=======
+// Erkennen (umgekehrt): Ein Teil blinkt am Körper, dazu vier Namen zur Wahl (auswahl.js).
+// Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus dem Baukasten).
+>>>>>>> Stashed changes
 // Mann: die Teile des Modells selbst, grob (je Körperabschnitt) oder fein (jeder Knochen, Nerv, jede Ader).
 // Frau: eigenes Modell (frau/koerper.glb), nur grob.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { name as frauName } from './frau-namen.js';
+import { art, falsche } from './auswahl.js';
 
 const $ = s => document.querySelector(s);
 const PUZZLE_EBENEN = [['skelett','Knochen'],['muskeln','Muskeln'],['kreislauf','Adern'],['nerven','Nerven'],['organe','Organe'],['lymphe','Lymphe'],['baender','Bänder']];
@@ -33,7 +39,7 @@ export function bauePuzzle(app) {
   const stand = Object.assign({ wahl:{}, stände:{}, weiter:false, offen:false }, lese('humanmed-puzzle', {}));
   delete stand.sets; delete stand.t;   // von früher
   const lernlisten = () => lese('hb:kartensets', []);   // aus „Lernen“
-  const wahl = Object.assign({ wer:'mann', ort:'hand', fein:true, schwer:false, ebenen:['skelett'] }, stand.wahl); stand.wahl = wahl;
+  const wahl = Object.assign({ art:'setzen', wer:'mann', ort:'hand', fein:true, schwer:false, ebenen:['skelett'] }, stand.wahl); stand.wahl = wahl;
   let lauf = null, zug = null, sel = null, frauModell = null, start = 0, liste_ = null;
   const gruppe = new THREE.Group(), schatten = new THREE.Group(), ablage = new THREE.Group(); szene.add(gruppe, schatten); kamera.add(ablage);
   const sichere = () => schreibe('humanmed-puzzle', stand);
@@ -49,7 +55,7 @@ export function bauePuzzle(app) {
       const neu = lese('humanmed-puzzle', {});
       Object.assign(wahl, neu.wahl); stand.weiter = !!neu.weiter; stand.stände = neu.stände ?? {};
       const da = lauf && new Set(stand.stände[lauf.schluessel]?.da);
-      if (da && lauf.teile.some(p => p.da !== da.has(p.id))) { for (const p of lauf.teile) { p.da = da.has(p.id); if (p.da) stelleHin(p); } if (sel?.da) naechstes(); else aktualisiere(); }
+      if (da && lauf.teile.some(p => p.da !== da.has(p.id))) { for (const p of lauf.teile) { p.da = da.has(p.id); if (p.da && !lauf.raten) stelleHin(p); } if (sel?.da && !lauf.antwort) naechstes(); else aktualisiere(); }
     }
     if (!lauf && !feld.hidden && e.detail.keys.some(k => k === 'humanmed-puzzle' || k === 'hb:kartensets')) zeigeWahl();
   });
@@ -64,10 +70,12 @@ export function bauePuzzle(app) {
   const feld = $('#puzzle');
   const knopf = (attr, wert, text, an) => `<button type="button" data-${attr}="${wert}" aria-pressed="${an}">${text}</button>`;
   const setVon = id => lernlisten().find(x => x.id === id);
-  const schluesselVon = w => w.wer === 'frau' ? ['frau', '', [...w.ebenen].sort()].join(':')
-    : /^(set|buch):/.test(w.ort) ? w.ort : ['mann', [w.ort, +w.fein], [...w.ebenen].sort()].join(':');
+  const schluesselVon = w => (w.art === 'raten' ? 'raten:' : '') + (w.wer === 'frau' ? ['frau', '', [...w.ebenen].sort()].join(':')
+    : /^(set|buch):/.test(w.ort) ? w.ort : ['mann', [w.ort, +w.fein], [...w.ebenen].sort()].join(':'));
   function zeigeWahl() {
-    const frau = wahl.wer === 'frau';
+    const frau = wahl.wer === 'frau', raten = wahl.art === 'raten';
+    $('#pArt').innerHTML = knopf('art','setzen','Einsetzen',!raten) + knopf('art','raten','Erkennen',raten);
+    $('#pSchwer').hidden = raten;
     const gruppeVon = (name, l) => l.length ? `<optgroup label="${name}">${l.join('')}</optgroup>` : '';
     const opt = (v, n) => `<option value="${v}">${String(n).replace(/[<&]/g, ' ')}</option>`;
     $('#pOrt').innerHTML = opt('', 'Ganzer Mensch') + app.ORTE.map(o => opt(o.id, o.name)).join('')
@@ -82,12 +90,13 @@ export function bauePuzzle(app) {
     $('#pEbenen').innerHTML = PUZZLE_EBENEN.filter(([id]) => !frau || FRAU_GRUPPEN[id]).map(([id, n]) => knopf('pe',id,n,wahl.ebenen.includes(id))).join('');
     $('#pSchwer').setAttribute('aria-pressed', wahl.schwer);
     const alt = stand.stände[schluesselVon(wahl)];
-    $('#pStart').textContent = alt?.da.length ? `Weiterspielen (${alt.da.length} eingesetzt)` : 'Puzzle starten';
+    $('#pStart').textContent = alt?.da.length ? `Weiterspielen (${alt.da.length} ${raten ? 'erkannt' : 'eingesetzt'})` : raten ? 'Erkennen starten' : 'Puzzle starten';
     zeigeCode();
   }
   $('#pWahl').onclick = ev => {
-    const b = ev.target.closest('#pWer button, #pFein button, #pEbenen button, #pSchwer'); if (!b) return;
+    const b = ev.target.closest('#pArt button, #pWer button, #pFein button, #pEbenen button, #pSchwer'); if (!b) return;
     const d = b.dataset;
+    if (d.art) wahl.art = d.art;
     if (d.wer) wahl.wer = d.wer;
     if (d.fein) wahl.fein = d.fein === '1';
     if (d.pe) wahl.ebenen = wahl.ebenen.includes(d.pe) ? wahl.ebenen.filter(x => x !== d.pe) : [...wahl.ebenen, d.pe];
@@ -142,21 +151,27 @@ export function bauePuzzle(app) {
   async function kartenTeile() {
     const [art, id] = wahl.ort.split(':'), verweise = await app.verweise();
     const keys = art === 'set' ? setVon(id)?.ids ?? [] : Object.keys(verweise).filter(k => k.startsWith(id + '/'));
-    let l = keys.filter(k => verweise[k]).map(k => ({ key:k, name:verweise[k][0], paare:Object.entries(verweise[k][1]).flatMap(([e, nrn]) => e === 'haut' ? [] : nrn.map(n => [e, n])) })).filter(x => x.paare.length);
+    const eintrag = k => ({ key:k, name:verweise[k][0], paare:Object.entries(verweise[k][1]).flatMap(([e, nrn]) => e === 'haut' ? [] : nrn.map(n => [e, n])) });
+    let l = keys.filter(k => verweise[k]).map(eintrag).filter(x => x.paare.length);
     const namen = l.map(x => new Set(x.paare.map(([e, n]) => e + n)));
     // In einem ganzen Buch zählt das Einzelne, nicht der Oberbegriff, der es enthält
     if (art === 'buch') l = l.filter((x, i) => !namen.some((m, j) => j !== i && (m.size < namen[i].size || m.size === namen[i].size && j < i) && [...m].every(v => namen[i].has(v))));
     const lagen = [...new Set(l.flatMap(x => x.paare.map(p => p[0])))], haut = !l.length || lagen.includes('skelett');
     await Promise.all([...new Set([...lagen, 'skelett', ...haut ? ['haut'] : []])].map(e => app.lade(e)));
-    const teile = l.map(x => {
+    const teil = x => {
       const box = new THREE.Box3(); for (const [e, n] of x.paare) box.union(ebenen[e].teile[n].box);
-      const p = { id:x.key, key:x.key, name:x.name, stamm:x.name, s:'', latein:'', nrn:x.paare, box, home:box.getCenter(new THREE.Vector3()) };
+      const p = { id:x.key, key:x.key, name:x.name, stamm:x.name, s:'', latein:'', en:x.name, ebene:x.paare[0][0], nrn:x.paare, box, home:box.getCenter(new THREE.Vector3()) };
       p.baue = () => zusammen(p); return p;
-    });
+    };
+    const teile = l.map(teil);
+    // Antworten zur Wahl: alle Einträge aus denselben Büchern, die in den geladenen Ebenen liegen
+    const buecher = new Set(keys.map(k => k.split('/')[0]));
+    const vorrat = wahl.art !== 'raten' ? [] : Object.keys(verweise).filter(k => buecher.has(k.split('/')[0])).map(eintrag)
+      .filter(x => x.paare.length && x.paare.every(([e]) => lagen.includes(e))).map(teil);
     const weg = new Set(teile.flatMap(p => p.nrn.map(([e, n]) => e + n)));
     const da = new Set(ebenen.skelett.teile.map(t => 'skelett' + t.nr).filter(k => !weg.has(k)));
     if (haut) for (const t of ebenen.haut.teile) da.add('haut' + t.nr);
-    return { teile, da, an:[...new Set([...lagen, 'skelett', ...haut ? ['haut'] : []])], fehlen:keys.length - teile.length };
+    return { teile, vorrat, da, an:[...new Set([...lagen, 'skelett', ...haut ? ['haut'] : []])], fehlen:keys.length - teile.length };
   }
   async function mannTeile() {
     if (/^(set|buch):/.test(wahl.ort)) return kartenTeile();
@@ -165,22 +180,23 @@ export function bauePuzzle(app) {
     await Promise.all([...wahl.ebenen, basis].map(id => app.lade(id)));
     const bereich = new THREE.Box3(new THREE.Vector3(...def.box[0]), new THREE.Vector3(...def.box[1])), mitte = new THREE.Vector3();
     const drin = (id, t) => app.gehoert(def, 1, { teile:{ [id]:true } }, id, t) && bereich.containsPoint(t.box.getCenter(mitte));
-    for (const id of wahl.ebenen) {
-      const e = ebenen[id];
-      for (const t of e.teile) {
-        if (!drin(id, t)) continue;
-        const [n, s] = wahl.fein ? [app.titel(t), WORT(t.s)] : grobName(id, t);
-        const schluessel = `${id}|${n}|${s}`;
-        let p = teile.get(schluessel);
-        if (!p) teile.set(schluessel, p = { id:schluessel, ebene:id, name:n + (s ? ` ${s}` : ''), stamm:n, s, latein:wahl.fein && t.la !== n ? t.la : '', nrn:[], box:new THREE.Box3() });
-        p.nrn.push([id, t.nr]); p.box.union(t.box);
-      }
+    const sammle = (ziel, id, t) => {
+      const [n, s] = wahl.fein ? [app.titel(t), WORT(t.s)] : grobName(id, t);
+      const schluessel = `${id}|${n}|${s}`;
+      let p = ziel.get(schluessel);
+      if (!p) ziel.set(schluessel, p = { id:schluessel, ebene:id, name:n + (s ? ` ${s}` : ''), stamm:n, s, en:t.en, latein:wahl.fein && t.la !== n ? t.la : '', nrn:[], box:new THREE.Box3() });
+      p.nrn.push([id, t.nr]); p.box.union(t.box);
+    };
+    const alle = new Map();
+    for (const id of wahl.ebenen) for (const t of ebenen[id].teile) {
+      if (drin(id, t)) sammle(teile, id, t);
+      if (wahl.art === 'raten') sammle(alle, id, t);
     }
-    for (const p of teile.values()) { p.home = p.box.getCenter(new THREE.Vector3()); p.baue = () => zusammen(p); }
+    for (const p of [...teile.values(), ...alle.values()]) { p.home = p.box.getCenter(new THREE.Vector3()); p.baue = () => zusammen(p); }
     const da = new Set(); // Kennungen, die im Körper selbst zu sehen sind
     const grund = ebenen[basis].teile.filter(t => drin(basis, t) || (basis === 'haut' && !wahl.ort));
     for (const t of basis === 'haut' ? ebenen.haut.teile : grund) if (basis === 'haut' || drin(basis, t)) da.add(basis + t.nr);
-    return { teile:[...teile.values()], da, an:[...wahl.ebenen, basis] };
+    return { teile:[...teile.values()], vorrat:[...alle.values()], da, an:[...wahl.ebenen, basis] };
   }
   async function frauTeile() {
     frauModell ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('frau/koerper.glb').catch(f => { frauModell = null; throw f; });
@@ -204,13 +220,13 @@ export function bauePuzzle(app) {
         const ganz = kopie(node, material);
         if (basis) { grund.add(ganz); continue; }
         const box = new THREE.Box3().setFromObject(ganz), home = box.getCenter(new THREE.Vector3());
-        teile.push({ id:node.name, ebene:id, name:n[0], stamm:n[0].replace(/ (links|rechts)$/, ''), s:/ links$/.test(n[0]) ? 'links' : / rechts$/.test(n[0]) ? 'rechts' : '', latein:n[1], home, box,
+        teile.push({ id:node.name, ebene:id, name:n[0], stamm:n[0].replace(/ (links|rechts)$/, ''), s:/ links$/.test(n[0]) ? 'links' : / rechts$/.test(n[0]) ? 'rechts' : '', en:node.name, latein:n[1], home, box,
           baue:() => { const m = kopie(node, material); for (const k of m.children) k.position.sub(home); return m; } });
       }
     }
     const haut = kopie(wurzel.getObjectByName('skin'), () => new THREE.MeshBasicMaterial({ color:'#8fb4d8', transparent:true, opacity:.09, depthWrite:false }));
     grund.add(haut);
-    return { teile, grund };
+    return { teile, vorrat:teile, grund };
   }
 
   // ---------- Spiel ----------
@@ -224,7 +240,7 @@ export function bauePuzzle(app) {
     finally { $('#pStart').classList.remove('laedt'); }
     if (nr !== start || feld.hidden) return;
     if (!neu.teile.length) return app.melde(karten() ? 'Von diesen Karten ist nichts im Körper zu sehen.' : 'In diesem Bereich gibt es dazu keine Teile.', 4000);
-    zu = neu.grund ? new Set() : new Set(neu.da); lauf = neu; lauf.schluessel = schluesselVon(wahl);
+    zu = neu.grund ? new Set() : new Set(neu.da); lauf = neu; lauf.schluessel = schluesselVon(wahl); lauf.raten = wahl.art === 'raten';
     for (let i = lauf.teile.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [lauf.teile[i], lauf.teile[j]] = [lauf.teile[j], lauf.teile[i]]; }
     const alt = stand.stände[lauf.schluessel], schon = new Set(alt?.da);
     for (const p of lauf.teile) p.da = schon.has(p.id);
@@ -232,12 +248,13 @@ export function bauePuzzle(app) {
     await zeigeKoerper();
     if (nr !== start || !lauf) return;
     if (lauf.grund) gruppe.add(lauf.grund);
-    for (const p of lauf.teile) if (p.da) stelleHin(p);
+    for (const p of lauf.teile) if (p.da || lauf.raten) stelleHin(p); // beim Erkennen ist der Körper vollständig
+    lauf.kasten = new THREE.Box3(); for (const p of lauf.teile) lauf.kasten.union(p.box);
     stand.weiter = stand.offen = true;
-    ansicht(true); app.groesse(); rahme();
+    ansicht(true); $('#pAntworten').hidden = !lauf.raten; app.groesse(); rahme();
     const vorige = lauf.teile.find(p => p.id === alt?.weiter && !p.da);
     hole(vorige ?? lauf.teile.find(p => !p.da)); merke();
-    app.melde(lauf.fehlen ? `${lauf.teile.length} Teile. Ohne Bild im Körper: ${lauf.fehlen}.` : 'Zieh das Teil an seinen Platz.', 4000);
+    app.melde(lauf.fehlen ? `${lauf.teile.length} Teile. Ohne Bild im Körper: ${lauf.fehlen}.` : lauf.raten ? 'Was blinkt am Körper?' : 'Zieh das Teil an seinen Platz.', 4000);
   }
   async function zeigeKoerper() {
     const an = lauf.grund ? [] : lauf.an;
@@ -245,10 +262,9 @@ export function bauePuzzle(app) {
     app.filtereAlle(); Object.values(ebenen).forEach(e => e.mesh && app.deckkraft(e));
   }
   function rahme() {
-    const kasten = new THREE.Box3(); for (const p of lauf.teile) kasten.union(p.box);
-    const g = kasten.getSize(new THREE.Vector3()), m = kasten.getCenter(new THREE.Vector3());
+    const g = lauf.kasten.getSize(new THREE.Vector3()), m = lauf.kasten.getCenter(new THREE.Vector3());
     // rechts daneben bleibt Platz für das lose Teil
-    lauf.rahmen = { hoch:Math.max(14, g.y * 1.12), breit:Math.max(14, g.x * 1.6), tief:g.z / 2, mitte:m.toArray() };
+    lauf.rahmen = { hoch:Math.max(14, g.y * 1.12), breit:Math.max(14, g.x * (lauf.raten ? 1.15 : 1.6)), tief:g.z / 2, mitte:m.toArray() };
     app.blick([0,0,1]);
   }
   // Ist ein Teil eingesetzt, zeigt es der Körper selbst (Mann) oder sein Netz am Platz (Frau)
@@ -258,16 +274,22 @@ export function bauePuzzle(app) {
   }
   let zu = null; // Kennungen, die der Körper zeigt
   function aktualisiere() {
-    zu = lauf.grund ? new Set() : new Set([...lauf.da, ...lauf.teile.filter(p => p.da && p.nrn).flatMap(p => p.nrn.map(([e, n]) => e + n))]);
+    const liegt = p => lauf.raten || p.da && !p.fliegt;
+    zu = lauf.grund ? new Set() : new Set([...lauf.da, ...lauf.teile.filter(p => liegt(p) && p.nrn).flatMap(p => p.nrn.map(([e, n]) => e + n))]);
     app.filtereAlle();
-    const offen = lauf.teile.filter(p => !p.da).length;
+    const offen = lauf.teile.filter(p => !p.da).length, raten = lauf.raten, antwort = lauf.antwort;
     $('#pStand').textContent = `${lauf.teile.length - offen} / ${lauf.teile.length}`;
-    $('#pName').textContent = sel ? sel.name : 'Geschafft! Alles ist an seinem Platz.';
-    $('#pLatein').textContent = sel?.latein ?? '';
-    for (const id of ['#pTipp', '#pDrehen', '#pWeiter', '#pEin', '#pKarte']) $(id).hidden = !sel;
-    $('#pKarte').hidden = !sel || wahl.wer === 'frau';
+    // Beim Erkennen steht der Name erst da, wenn geantwortet ist
+    $('#pName').textContent = !sel ? (raten ? 'Geschafft! Alles erkannt.' : 'Geschafft! Alles ist an seinem Platz.') : !raten ? sel.name
+      : !antwort ? 'Was blinkt hier?' : antwort === sel ? `✓ ${sel.name}` : `✗ Das war: ${sel.name}`;
+    $('#pLatein').textContent = !raten || antwort ? sel?.latein ?? '' : '';
+    for (const id of ['#pTipp', '#pDrehen', '#pEin']) $(id).hidden = !sel || raten;
+    $('#pWeiter').hidden = !sel || antwort === sel;
+    $('#pWeiter').textContent = antwort ? 'Weiter' : 'Später';
+    $('#pKarte').hidden = !sel || wahl.wer === 'frau' || raten && !antwort;
     $('#pNeu').hidden = !!sel;
-    $('#pKippen').hidden = !(wahl.schwer && sel);
+    $('#pKippen').hidden = !(wahl.schwer && sel && !raten);
+    if (raten) zeigeAntworten();
     app.neu();
   }
   function zeigeSchatten(p) {
@@ -280,11 +302,117 @@ export function bauePuzzle(app) {
     app.neu();
   }
 
+  // ---------- Bewegtes ----------
+  const tut = new Set(); // je Bild aufgerufen, bis es true liefert
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+  function takt(zeit) { for (const f of [...tut]) if (f(zeit)) tut.delete(f); app.neu(); if (tut.size) requestAnimationFrame(takt); }
+  function animiere(f) { if (!tut.size) requestAnimationFrame(takt); tut.add(f); }
+  const weich = x => x < .5 ? 4 * x * x * x : 1 - (2 - 2 * x) ** 3 / 2;
+  // Fortschritt 0 bis 1 ab jetzt
+  const ab = dauer => { const t0 = performance.now(); return zeit => ruhig.matches ? 1 : Math.min(1, Math.max(0, (zeit - t0) / dauer)); };
+
+  // Ein Teil fliegt an seinen Platz. Unterwegs hängt es an der Kamera, so verdeckt der Körper es nicht:
+  // Am Ziel ist es verkleinert so nah, dass es genau deckungsgleich mit dem echten erscheint, der dann übernimmt.
+  const fluege = new Set(), blitze = new THREE.Group(); szene.add(blitze);
+  function fliege(p, netz, dauer) {
+    const von = { pos:ablage.position.clone(), mass:ablage.scale.x, q:netz.quaternion.clone() }, wieWeit = ab(dauer);
+    const flug = () => {
+      if (!fluege.has(flug)) return true; // abgebrochen
+      const x = wieWeit(performance.now()), w = weich(x), bogen = Math.sin(Math.PI * w);
+      kamera.updateMatrixWorld();
+      const ziel = p.home.clone().applyMatrix4(kamera.matrixWorldInverse), k = von.pos.z / ziel.z;
+      if (x < 1 && k > 0) {
+        ziel.multiplyScalar(k);
+        netz.position.lerpVectors(von.pos, ziel, w); netz.position.y += bogen * .2 * von.pos.distanceTo(ziel);
+        netz.scale.setScalar((von.mass + (k - von.mass) * w) * (1 + .25 * bogen));
+        netz.quaternion.slerpQuaternions(von.q, kamera.quaternion.clone().invert(), w);
+        return false;
+      }
+      fluege.delete(flug); netz.removeFromParent(); p.fliegt = false; ablage.visible = !fluege.size;
+      stelleHin(p); aktualisiere(); blitze_(p);
+      return true;
+    };
+    flug.ende = () => { netz.removeFromParent(); p.fliegt = false; };
+    netz.position.copy(von.pos); netz.scale.setScalar(von.mass); kamera.add(netz);
+    p.fliegt = true; ablage.visible = false; fluege.add(flug); animiere(flug);
+  }
+  // Kurzes Aufleuchten, wo das Teil gelandet ist
+  function blitze_(p) {
+    const m = faerbe(p, '#4fd1c5', .7), wieWeit = ab(500); blitze.add(m);
+    animiere(zeit => { const x = wieWeit(zeit); m.traverse(o => { if (o.isMesh) o.material.opacity = .7 * (1 - x); }); if (x < 1) return false; m.removeFromParent(); return true; });
+  }
+  function halteAn() { for (const f of fluege) f.ende(); fluege.clear(); blitze.clear(); ablage.visible = true; clearTimeout(weiterUhr); }
+  // Ein Teil am Platz, einfarbig und durch alles hindurch zu sehen
+  function faerbe(p, farbe, deckt) {
+    const m = p.baue(); m.position.copy(p.home);
+    m.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshBasicMaterial({ color:farbe, transparent:true, opacity:deckt, depthTest:false, depthWrite:false }); o.renderOrder = 20; } });
+    return m;
+  }
+
+  // ---------- Erkennen ----------
+  const merkmal = p => ({ p, stamm:p.stamm, ebene:p.ebene, art:art(p.en), mitte:p.home.toArray(), teile:new Set(p.nrn?.map(([e, n]) => e + n) ?? [p.id]) });
+  const mische = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  let weiterUhr = 0;
+  function frage(p) {
+    clearTimeout(weiterUhr); lauf.antwort = null; schatten.clear(); sel = p ?? null;
+    lauf.optionen = p ? mische([p, ...falsche(merkmal(p), lauf.vorrat.map(merkmal)).map(k => k.p)]) : [];
+    aktualisiere();
+    if (!p) return;
+    const m = faerbe(p, '#ffb020', .9); schatten.add(m);
+    animiere(zeit => {
+      if (m.parent !== schatten || lauf?.antwort) return true;
+      const a = ruhig.matches ? .75 : .6 + .35 * Math.sin(zeit / 170);
+      m.traverse(o => { if (o.isMesh) o.material.opacity = a; }); return false;
+    });
+    app.groesse(); zeigeStelle(p);
+  }
+  // Die Kamera fliegt hin: kleine Teile aus der Nähe, mit genug Umgebung zum Wiedererkennen; hinten liegende von hinten
+  function zeigeStelle(p) {
+    const g = p.box.getSize(new THREE.Vector3()), ganz = lauf.kasten.getSize(new THREE.Vector3()), mitte = lauf.kasten.getCenter(new THREE.Vector3());
+    const voll = Math.max(14, ganz.y * 1.12), hoch = Math.min(voll, Math.max(24, Math.max(g.x, g.y) * 3));
+    const nahe = hoch < voll * .7;
+    lauf.rahmen = { hoch, breit:nahe ? Math.max(g.x * 1.4, hoch * .5) : Math.max(14, ganz.x * 1.15), tief:ganz.z / 2, mitte:(nahe ? p.home : mitte).toArray() };
+    const hinten = p.nrn ? app.vonHinten(p.nrn.map(([e, n]) => ({ e:ebenen[e], nr:n }))) : /back|trapez|glute|hamstring|calf|scapula|rotator/i.test(p.en); // die Frau: nach dem Namen
+    const vonPos = kamera.position.clone(), vonZiel = steuerung.target.clone();
+    app.blick([.12, 0, hinten ? -1 : 1]);
+    const nachPos = kamera.position.clone(), nachZiel = steuerung.target.clone();
+    // im Bogen um den Körper, nicht hindurch
+    const a = new THREE.Spherical().setFromVector3(vonPos.clone().sub(vonZiel)), b = new THREE.Spherical().setFromVector3(nachPos.clone().sub(nachZiel));
+    const dreh = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta)), wieWeit = ab(700), s = new THREE.Spherical();
+    let halt = false; const stopp = () => { halt = true; };
+    steuerung.addEventListener('start', stopp);
+    const fahre = x => {
+      const w = weich(x);
+      steuerung.target.lerpVectors(vonZiel, nachZiel, w);
+      s.set(a.radius + (b.radius - a.radius) * w, a.phi + (b.phi - a.phi) * w, a.theta + dreh * w);
+      kamera.position.setFromSpherical(s).add(steuerung.target); steuerung.update();
+    };
+    fahre(0);
+    animiere(zeit => {
+      const x = wieWeit(zeit), vorbei = halt || sel !== p || !lauf;
+      if (!vorbei) fahre(x);
+      if (!vorbei && x < 1) return false;
+      steuerung.removeEventListener('start', stopp); return true;
+    });
+  }
+  function zeigeAntworten() {
+    const feldA = $('#pAntworten'), a = lauf.antwort;
+    feldA.hidden = !sel;
+    feldA.innerHTML = !sel ? '' : lauf.optionen.map((o, i) => `<button type="button" data-antwort="${i}"${a ? ` disabled class="${o === sel ? 'richtig' : o === a ? 'falsch' : ''}"` : ''}>${o.stamm.replace(/[<&]/g, ' ')}</button>`).join('');
+  }
+  $('#pAntworten').onclick = ev => {
+    const b = ev.target.closest('button'); if (!b || !sel || lauf.antwort) return;
+    const p = sel; lauf.antwort = lauf.optionen[+b.dataset.antwort];
+    schatten.clear(); schatten.add(faerbe(p, lauf.antwort === p ? '#3ddc84' : '#ffb020', .75));
+    if (lauf.antwort === p) { p.da = true; merke(); weiterUhr = setTimeout(() => { if (sel === p) naechstes(); }, 1400); }
+    aktualisiere();
+  };
+
   // ---------- Das lose Teil ----------
   // wo: Platz im Bild (-1 bis 1). Es hängt nah vor der Kamera (nie im Körper versteckt), so verkleinert, dass es gleich groß erscheint.
   const PLATZ = () => new THREE.Vector2(.62, -.55);
   function richte() {
-    const p = sel; if (!p?.netz) return;
+    const p = sel; if (!p?.netz || lauf.raten) return;
     const tan = Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)), d = kamera.position.distanceTo(steuerung.target);
     const nah = Math.max(1.5, d * .15), H = renderer.domElement.clientHeight || 1;
     const px = Math.max(1, p.mass * H / (2 * d * tan)), f = zug?.bewegt ? 1 : Math.min(Math.max(1, 90 / px), H * .24 / px);
@@ -294,6 +422,7 @@ export function bauePuzzle(app) {
   }
   steuerung.addEventListener('change', richte);
   function hole(p) {
+    if (lauf.raten) return frage(p);
     if (sel?.netz && !sel.da) { ablage.clear(); sel.netz = null; }
     sel = p ?? null; zeigeSchatten(null);
     if (p) {
@@ -319,7 +448,7 @@ export function bauePuzzle(app) {
   const gerade = p => !wahl.schwer || kamera.quaternion.clone().multiply(p.netz.quaternion).angleTo(new THREE.Quaternion()) < .9;
   // Vor OrbitControls: Wer das lose Teil anfasst, dreht nicht den Körper
   addEventListener('pointerdown', ev => {
-    if (!lauf || zug || !sel?.netz || ev.target !== renderer.domElement || !ev.isPrimary || ev.button > 0) return;
+    if (!lauf || lauf.raten || zug || !sel?.netz || ev.target !== renderer.domElement || !ev.isPrimary || ev.button > 0) return;
     const s = teilBild();
     strahl.setFromCamera(ndc(ev.clientX, ev.clientY), kamera);
     if (!strahl.intersectObject(sel.netz, true).length && Math.hypot(s.x - ev.clientX, s.y - ev.clientY) > 40) return;
@@ -336,12 +465,14 @@ export function bauePuzzle(app) {
     if (!zug || ev.pointerId !== zug.id) return;
     const { p, bewegt, r } = zug; zug = null; steuerung.enabled = true; zeigeSchatten(null); richte(); app.neu();
     if (!bewegt || ev.type !== 'pointerup' || p !== sel) return;
-    if (nah(p.home, r)) return gerade(p) ? setze(p, `✓ ${p.name}`) : app.melde('Richtiger Ort, aber noch verdreht.');
+    if (nah(p.home, r)) return gerade(p) ? setze(p, `✓ ${p.name}`, 320) : app.melde('Richtiger Ort, aber noch verdreht.');
     if (p.s && lauf.teile.some(q => q !== p && q.stamm === p.stamm && q.s && nah(q.home, r))) app.melde('Fast! Das ist die Gegenseite. Links und rechts gelten aus Sicht des Körpers.', 4000);
   };
   addEventListener('pointerup', lass); addEventListener('pointercancel', lass);
-  function setze(p, text) {
-    p.da = true; ablage.clear(); p.netz = null; stelleHin(p); naechstes(); merke();
+  // dauer: kurz, wenn man das Teil selbst hingezogen hat
+  function setze(p, text, dauer = 950) {
+    richte(); const netz = p.netz;
+    p.da = true; p.netz = null; fliege(p, netz, dauer); naechstes(); merke();
     app.melde(lauf.teile.every(q => q.da) ? 'Geschafft! Alle Teile sind an ihrem Platz.' : text); app.neu();
   }
 
@@ -361,7 +492,7 @@ export function bauePuzzle(app) {
   $('#pEin').onclick = () => { if (sel) setze(sel, `Eingesetzt: ${sel.name}`); };
   $('#pWeiter').onclick = () => { if (!sel) return; lauf.teile.push(...lauf.teile.splice(lauf.teile.indexOf(sel), 1)); naechstes(); merke(); };
   $('#pKarte').onclick = karte;
-  $('#pNeu').onclick = () => { for (const p of lauf.teile) { p.da = false; if (p.netz) { p.netz.removeFromParent(); p.netz = null; } } sel = null; naechstes(); merke(); };
+  $('#pNeu').onclick = () => { halteAn(); for (const p of lauf.teile) { p.da = false; if (p.netz) { p.netz.removeFromParent(); p.netz = null; } } sel = null; if (lauf.raten) for (const p of lauf.teile) stelleHin(p); naechstes(); merke(); };
   $('#pAnders').onclick = () => { stand.weiter = false; ende(true); app.groesse(); app.blick(); };
   const drehe = achse => {
     if (!sel?.netz) return;
@@ -381,7 +512,7 @@ export function bauePuzzle(app) {
     if (!vorher) return;
     if (lauf) merke();
     stand.offen = false; sichere();
-    start++; zug = sel = null; steuerung.enabled = true; schatten.clear(); gruppe.clear(); ablage.clear(); app.neu();
+    start++; halteAn(); zug = sel = null; steuerung.enabled = true; schatten.clear(); gruppe.clear(); ablage.clear(); app.neu();
     const hatte = lauf; lauf = null; zu = null; ansicht(false);
     if (hatte) { for (const p of hatte.teile) p.netz = null; app.EBENEN.forEach(([id]) => app.zeige(id, vorher.includes(id))); app.filtereAlle(); Object.values(ebenen).forEach(e => e.mesh && app.deckkraft(e)); }
     if (bleibt) return zeigeWahl();
