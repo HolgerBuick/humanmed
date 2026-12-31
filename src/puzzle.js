@@ -26,6 +26,7 @@ const BUECHER = { 'skeletal-system':'Skelett', 'muscular-system':'Muskeln', 'car
   'immune-system':'Immunsystem', 'skin-and-senses':'Haut und Sinne' };
 const lese = (k, sonst) => { try { return JSON.parse(localStorage.getItem(k)) ?? sonst; } catch { return sonst; } };
 const schreibe = (k, x) => { try { localStorage.setItem(k, JSON.stringify(x)); } catch {} };
+const PINK = '#ff2bd6', WEISS = new THREE.Color('#ffffff');
 const WORT = s => s === 'l' ? 'links' : s === 'r' ? 'rechts' : '';
 
 export function bauePuzzle(app) {
@@ -194,8 +195,30 @@ export function bauePuzzle(app) {
     for (const t of basis === 'haut' ? ebenen.haut.teile : grund) if (basis === 'haut' || drin(basis, t)) da.add(basis + t.nr);
     return { teile:[...teile.values()], vorrat:[...alle.values()], da, an:[...wahl.ebenen, basis] };
   }
+  // In der Vorlage der Frau (Organe und Skelett aus verschiedenen Quellen) liegt die Gebärmutter unter der Blase. Richtig ist: darüber.
+  // Darum beim Laden: Blase kleiner (so ist sie leer) und tiefer, Gebärmutter, Eileiter und Eierstöcke höher und etwas nach vorn,
+  // die Scheide oben mitgezogen. Maße in Metern, y nach oben, z nach vorn.
+  function richteBecken(wurzel) {
+    const HOCH = new THREE.Vector3(0, .026, .015), v = new THREE.Vector3();
+    const aendere = (name, f) => {
+      const node = wurzel.getObjectByName(name), box = new THREE.Box3().setFromObject(node);
+      node.traverse(x => {
+        if (!x.isMesh) return;
+        const alt = x.geometry.attributes.position, neu = new Float32Array(alt.count * 3), zurueck = x.matrixWorld.clone().invert();
+        for (let i = 0; i < alt.count; i++) { f(v.fromBufferAttribute(alt, i).applyMatrix4(x.matrixWorld), box); v.applyMatrix4(zurueck).toArray(neu, 3*i); }
+        x.geometry = x.geometry.clone(); x.geometry.setAttribute('position', new THREE.BufferAttribute(neu, 3));
+        x.geometry.computeBoundingBox(); x.geometry.computeBoundingSphere();
+      });
+    };
+    for (const n of ['uterus', 'fallopian_tubes', 'ovary_l', 'ovary_r']) aendere(n, p => p.add(HOCH));
+    aendere('vagina', (p, box) => p.addScaledVector(HOCH, (p.y - box.min.y) / (box.max.y - box.min.y)));
+    // die Blase ohne ihr dünnes Band nach vorn gemessen (Mitte 0, .888, -.014)
+    const von = new THREE.Vector3(0, .888, -.014), nach = new THREE.Vector3(0, .855, .002);
+    aendere('bladder', p => p.sub(von).multiplyScalar(.7).add(nach));
+  }
   async function frauTeile() {
-    frauModell ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('frau/koerper.glb').catch(f => { frauModell = null; throw f; });
+    frauModell ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('frau/koerper.glb')
+      .then(g => { g.scene.updateMatrixWorld(true); richteBecken(g.scene); return g; }).catch(f => { frauModell = null; throw f; });
     const wurzel = (await frauModell).scene; wurzel.updateMatrixWorld(true);
     // Das Modell ist in Metern, HumanMed rechnet in Zentimetern
     const zuCm = new THREE.Matrix4().makeScale(100, 100, 100);
@@ -337,6 +360,26 @@ export function bauePuzzle(app) {
     const m = faerbe(p, '#4fd1c5', .7), wieWeit = ab(500); blitze.add(m);
     animiere(zeit => { const x = wieWeit(zeit); m.traverse(o => { if (o.isMesh) o.material.opacity = .7 * (1 - x); }); if (x < 1) return false; m.removeFromParent(); return true; });
   }
+  // Feine Teile (Nerven, Lymphknoten) sind aus der Ferne nur Bruchteile eines Bildpunkts dick: rundum um einige Bildpunkte verstärken
+  const dicke = { value:0 };
+  function verstaerke(m) {
+    dicke.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) / (renderer.domElement.clientHeight || 1);
+    m.traverse(o => { if (o.isMesh) o.material.onBeforeCompile = s => {
+      s.uniforms.uDicke = dicke;
+      s.vertexShader = 'uniform float uDicke;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        mvPosition.xyz += normalize(normalMatrix * normal) * uDicke * -mvPosition.z; gl_Position = projectionMatrix * mvPosition;`);
+    }; });
+    return m;
+  }
+  // Ein pulsierender Ring zeigt, wo man hinschauen muss; um große Teile braucht es keinen
+  const ring = document.createElement('div'); ring.id = 'pRing'; ring.hidden = true; renderer.domElement.after(ring);
+  function zeigeRing(p) {
+    const { min, max } = p.box, ecken = [0,1,2,3,4,5,6,7].map(i => bild(new THREE.Vector3((i & 1 ? max : min).x, (i & 2 ? max : min).y, (i & 4 ? max : min).z)));
+    const xs = ecken.map(e => e.x), ys = ecken.map(e => e.y), l = Math.min(...xs), r = Math.max(...xs), o = Math.min(...ys), u = Math.max(...ys);
+    const d = Math.max(52, Math.hypot(r - l, u - o) + 16);
+    ring.hidden = d > renderer.domElement.clientHeight * .4;
+    Object.assign(ring.style, { left:(l + r - d) / 2 + 'px', top:(o + u - d) / 2 + 'px', width:d + 'px', height:d + 'px' });
+  }
   function halteAn() { for (const f of fluege) f.ende(); fluege.clear(); blitze.clear(); ablage.visible = true; clearTimeout(weiterUhr); }
   // Ein Teil am Platz, einfarbig und durch alles hindurch zu sehen
   function faerbe(p, farbe, deckt) {
@@ -354,11 +397,13 @@ export function bauePuzzle(app) {
     lauf.optionen = p ? mische([p, ...falsche(merkmal(p), lauf.vorrat.map(merkmal)).map(k => k.p)]) : [];
     aktualisiere();
     if (!p) return;
-    const m = faerbe(p, '#ffb020', .9); schatten.add(m);
+    // Wechselt zwischen Pink und Weiß: Eines von beiden hebt sich von jeder Ebene ab (Nerven sind gelb, Lymphe grün, Adern rot und blau)
+    const m = verstaerke(faerbe(p, PINK, 1)); schatten.add(m);
     animiere(zeit => {
-      if (m.parent !== schatten || lauf?.antwort) return true;
-      const a = ruhig.matches ? .75 : .6 + .35 * Math.sin(zeit / 170);
-      m.traverse(o => { if (o.isMesh) o.material.opacity = a; }); return false;
+      if (m.parent !== schatten || lauf?.antwort) { if (!lauf || lauf.antwort || !sel) ring.hidden = true; return true; }
+      const x = ruhig.matches ? 0 : .5 - .5 * Math.cos(zeit / 140);
+      m.traverse(o => { if (o.isMesh) o.material.color.set(PINK).lerp(WEISS, x); });
+      zeigeRing(p); return false;
     });
     app.groesse(); zeigeStelle(p);
   }
@@ -399,7 +444,7 @@ export function bauePuzzle(app) {
   $('#pAntworten').onclick = ev => {
     const b = ev.target.closest('button'); if (!b || !sel || lauf.antwort) return;
     const p = sel; lauf.antwort = lauf.optionen[+b.dataset.antwort];
-    schatten.clear(); schatten.add(faerbe(p, lauf.antwort === p ? '#3ddc84' : '#ffb020', .75));
+    schatten.clear(); schatten.add(verstaerke(faerbe(p, lauf.antwort === p ? '#3ddc84' : PINK, .85))); ring.hidden = true;
     if (lauf.antwort === p) { p.da = true; merke(); weiterUhr = setTimeout(() => { if (sel === p) naechstes(); }, 1400); }
     aktualisiere();
   };
@@ -508,7 +553,7 @@ export function bauePuzzle(app) {
     if (!vorher) return;
     if (lauf) merke();
     stand.offen = false; sichere();
-    start++; halteAn(); zug = sel = null; steuerung.enabled = true; schatten.clear(); gruppe.clear(); ablage.clear(); app.neu();
+    start++; halteAn(); ring.hidden = true; zug = sel = null; steuerung.enabled = true; schatten.clear(); gruppe.clear(); ablage.clear(); app.neu();
     const hatte = lauf; lauf = null; zu = null; ansicht(false);
     if (hatte) { for (const p of hatte.teile) p.netz = null; app.EBENEN.forEach(([id]) => app.zeige(id, vorher.includes(id))); app.filtereAlle(); Object.values(ebenen).forEach(e => e.mesh && app.deckkraft(e)); }
     if (bleibt) return zeigeWahl();

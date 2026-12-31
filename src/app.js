@@ -220,7 +220,7 @@ async function lade(id) {
       e.schimmer = new THREE.SkinnedMesh(g, m); e.schimmer.frustumCulled = false; e.schimmer.renderOrder = 1;
       e.mesh.add(e.schimmer); e.schimmer.bind(skelett, new THREE.Matrix4());
     }
-    verglase(e); deckkraft(e); filtere(e);
+    verglase(e); vorbereite(e); deckkraft(e); filtere(e);
     return e;
   })().catch(f => { delete e.versprechen; throw f; });
 }
@@ -236,15 +236,35 @@ function verglase(e) {
     return s;
   });
 }
+// Durchsichtiges zeichnet die Grafik in fester Reihenfolge: Hinteres läge mal über, mal unter Vorderem und schiene beim Drehen an und aus.
+// Darum vorab nur die Tiefe, dann zeigt jede Ebene genau ihre vorderste Fläche, stufenlos von 100 % abwärts.
+function vorbereite(e) {
+  const m = material(e); Object.assign(m, { transparent:true, colorWrite:false });
+  e.vorn = new THREE.SkinnedMesh(e.mesh.geometry, m); e.vorn.frustumCulled = false; e.vorn.visible = false;
+  e.mesh.add(e.vorn); e.vorn.bind(skelett, new THREE.Matrix4());
+}
+// Von innen nach außen gezeichnet. Organe, Adern, Nerven und Lymphe bekommen die Vorab-Tiefe nur, wenn sonst nichts durchsichtig ist:
+// Sonst verdeckten sie, was man durch sie hindurch sehen will. Die Haut bleibt, wie sie ist.
+const HUELLEN = { skelett:2.2, baender:2.4, muskeln:2.6 };
+function ordne() {
+  const klar = alleTeile().filter(e => e.mesh && e.an && e.id !== 'haut' && deckVon(e.id) < 100);
+  for (const e of alleTeile()) {
+    if (!e.mesh) continue;
+    const durch = deckVon(e.id) < 100, rang = e.id === 'haut' ? 3 : !durch ? 0 : HUELLEN[e.id] ?? 2;
+    e.vorn.visible = durch && e.id !== 'haut' && (e.id in HUELLEN || klar.length === 1);
+    e.vorn.renderOrder = rang; e.mesh.renderOrder = e.vorn.visible ? rang + .1 : rang;
+  }
+  neu();
+}
 function deckkraft(e) {
   if (!e.mesh) return;
   const a = deckVon(e.id) / 100;
   const m = e.mesh.material;
   if (m.transparent !== a < 1) m.needsUpdate = true;
-  m.transparent = a < 1; m.depthWrite = a >= 1; m.opacity = a; e.mesh.renderOrder = e.id === 'haut' ? 3 : a < 1 ? 2 : 0;
+  m.transparent = a < 1; m.depthWrite = a >= 1; m.opacity = a;
   if (e.schimmer) e.schimmer.material.opacity = .6 * a;
   for (const g of e.glas) g.material.opacity = a;
-  neu();
+  ordne();
 }
 
 // ---------- Schalter ----------
@@ -262,7 +282,7 @@ async function zeige(id, an) {
     try { await lade(id); } catch (f) { console.error(f); e.an = false; knopf.setAttribute('aria-pressed', false); melde('Konnte nicht laden. Besteht eine Verbindung?', 5000); }
     knopf.classList.remove('laedt');
   }
-  if (e.mesh) { e.mesh.visible = e.an; neu(); }
+  if (e.mesh) { e.mesh.visible = e.an; ordne(); }
   regler();
 }
 // Je Ebene eine Zeile: Schalter und, solange sie eingeblendet ist, ihr Regler für die Deckkraft
