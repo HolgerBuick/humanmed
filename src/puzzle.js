@@ -479,7 +479,7 @@ export function bauePuzzle(app) {
     const keys = p.key ? [p.key] : await app.keys(p.nrn);
     if (!keys.length) return app.melde('Dazu gibt es noch keine Karte.');
     schreibe('hb:lernliste', [...new Set([...lese('hb:lernliste', []), ...keys])]);
-    app.melde(keys.length > 1 ? `${keys.length} Karten für „Lernen“ vorgemerkt.` : 'Für „Lernen“ vorgemerkt.');
+    app.melde(keys.length > 1 ? `${keys.length} Karten für „Flashcards“ vorgemerkt.` : 'Für „Flashcards“ vorgemerkt.');
   }
 
   // ---------- Knöpfe ----------

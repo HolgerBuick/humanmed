@@ -7,8 +7,8 @@
 <script src="/baukasten/aussehen.js"></script>
 <script src="/baukasten/stand.js" data-app="humanmed"></script>
 <script src="/baukasten/menue.js"></script>
-<meta name="description" content="HumanMed: der menschliche Körper in 3D. Skelett, Muskeln, Kreislauf, Nerven und Organe ansehen, antippen und bewegen.">
-<title>HumanMed · Der Körper in 3D</title>
+<meta name="description" content="Human Anatomy: der menschliche Körper in 3D. Skelett, Muskeln, Kreislauf, Nerven und Organe ansehen, antippen und bewegen.">
+<title>Human Anatomy · Der Körper in 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -115,9 +115,9 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
 <body>
 <canvas id="buehne" aria-label="3D-Modell des menschlichen Körpers. Ziehen dreht, zwei Finger vergrößern und verschieben, Antippen benennt."></canvas>
 <header>
-  <h1 class="hb-name">Human<span>Med</span></h1>
+  <h1 class="hb-name">Human <span>Anatomy</span></h1>
   <hb-suche breit platz="Struktur suchen"></hb-suche>
-  <a class="bk-knopf" id="kKasten" target="_blank" rel="noopener" aria-label="In der Konsole öffnen" title="In der Konsole öffnen" href="https://holgerbuick.github.io/baukasten/?apps=humanmed"><svg viewBox="0 0 512 512" aria-hidden="true" style="width:28px;height:28px;flex:none;stroke:none"><rect width="512" height="512" rx="112" fill="#1f5fbf"/><rect x="80" y="100" width="164" height="224" rx="30" fill="#fff"/><rect x="268" y="100" width="164" height="224" rx="30" fill="#ffc93c"/><rect x="80" y="356" width="236" height="60" rx="30" fill="#fff"/><circle cx="390" cy="386" r="42" fill="#c8302b"/></svg></a>
+  <a class="bk-knopf" id="kKasten" target="_blank" rel="noopener" aria-label="In der Console öffnen" title="In der Console öffnen" href="https://holgerbuick.github.io/baukasten/?apps=humanmed"><svg viewBox="0 0 500 500" aria-hidden="true" style="width:28px;height:28px;flex:none;stroke:none;fill:none"><rect width="500" height="500" rx="112" fill="#223249"/><g fill="#6f88a8"><rect x="80" y="108" width="92" height="150" rx="18"/><rect x="204" y="108" width="92" height="150" rx="18"/><rect x="328" y="108" width="92" height="150" rx="18"/></g><path d="M126 262V330Q126 376 172 376H328Q374 376 374 330V262M250 262V376M160 184H216M284 184H340" fill="none" style="stroke:#45dcf5;stroke-width:22;stroke-linecap:round"/><circle cx="250" cy="376" r="40" fill="#45dcf5"/><circle cx="250" cy="376" r="15" fill="#0c3a55"/></svg></a>
   <button type="button" class="hb-rund hb-mehr" data-blatt="menue" aria-expanded="false" aria-label="Menü">⋯</button>
 </header>
 <div class="blicke hb-werk hb-senk">
@@ -151,8 +151,8 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
     <div id="deckregler"></div>
   </section>
   <section class="blatt hb-blatt" id="menue" hidden>
-    <div class="hb-kopf"><b class="hb-titel">HumanMed</b><button type="button" class="hb-zu" data-blatt="menue" aria-label="Schließen">✕</button></div>
-    <hb-menue name="HumanMed" adresse="https://holgerbuick.github.io/humanmed/" datei="humanmed.html" datei-zusatz="(15 MB)"></hb-menue>
+    <div class="hb-kopf"><b class="hb-titel">Human Anatomy</b><button type="button" class="hb-zu" data-blatt="menue" aria-label="Schließen">✕</button></div>
+    <hb-menue name="Human Anatomy" adresse="https://holgerbuick.github.io/humanmed/" datei="humanmed.html" datei-zusatz="(15 MB)"></hb-menue>
     <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen, Doppeltippen öffnet den Körperteil einzeln. „Vollbild“ blendet alle Knöpfe aus, ✕ oben rechts holt sie zurück.</p>
     <p class="klein">Lymphknoten sind in Wirklichkeit nur wenige Millimeter groß. Hier sind sie vergrößert und schimmern durch Knochen und Muskeln. Die Lymphgefäße sind vereinfacht von Hand eingezeichnet: Sie zeigen den Weg der Lymphe, nicht die genaue Lage oder Zahl der Gefäße.</p>
     <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
