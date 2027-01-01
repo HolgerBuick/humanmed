@@ -40,3 +40,7 @@ und kommerzielle Projekte.
 The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu).
 The database was created with funding from NSF EIA-0196217.
 BVH-Fassung: Bruce Hahne, cgspeed.com
+
+# Programmbibliotheken
+
+[three.js](https://threejs.org/) (MIT) und [meshoptimizer](https://github.com/zeux/meshoptimizer) von Arseny Kapoulkine (MIT).

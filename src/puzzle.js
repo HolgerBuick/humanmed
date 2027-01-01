@@ -107,7 +107,7 @@ export function bauePuzzle(app) {
   const innen = new Map(); // je Ebene: Ecken der Dreiecke je Teil
   function dreiecke(e) {
     if (!innen.has(e.id)) {
-      const teil = e.mesh.geometry.attributes.teil.array, index = e.mesh.geometry.index.array, l = e.teile.map(() => []);
+      const teil = e.fein.attributes.teil.array, index = e.fein.index.array, l = e.teile.map(() => []);
       for (let i = 0; i < index.length; i++) l[teil[index[i]]].push(index[i]);
       innen.set(e.id, l);
     }

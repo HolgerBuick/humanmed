@@ -4,6 +4,7 @@ import { DE } from './deutsch.js';
 import { ORTE, boxVon, gehoert, ortFuer } from './orte.js';
 import { LENDE, HALS, schultern } from './gelenke.js';
 import { bauePuzzle } from './puzzle.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
 
 const $ = s => document.querySelector(s);
 const EBENEN = [
@@ -42,7 +43,7 @@ kamera.add(licht); szene.add(kamera);
 let schmutzig = true, lauf = null, ort = null; // lauf: die gespielte Bewegung, ort: die offene Einzelansicht
 const neu = () => { schmutzig = true; };
 let puzzle = null;
-steuerung.addEventListener('change', neu);
+steuerung.addEventListener('change', () => { dreht = performance.now() + 200; neu(); });
 // Auf breiten Bildschirmen stehen offene Felder links neben dem Körper (gleiche Bedingung wie in seite.html).
 const breit = matchMedia('(min-width:901px), (max-height:500px) and (min-width:600px)');
 // Auf schmalen endet die Bühne über dem offenen Feld, damit man den ganzen Körper sieht.
@@ -205,6 +206,7 @@ async function lade(id) {
     geo.setAttribute('regung', new THREE.BufferAttribute(regung, 1));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geo.computeVertexNormals();
+    e.fein = geo;
     e.stand = new THREE.DataTexture(new Uint8Array(e.teile.length * 4), e.teile.length, 1);
     e.mitten = new THREE.DataTexture(new Float32Array(e.teile.flatMap(t => [...t.box.getCenter(new THREE.Vector3()).toArray(), 0])), e.teile.length, 1, THREE.RGBAFormat, THREE.FloatType);
     e.mitten.needsUpdate = true;
@@ -221,8 +223,35 @@ async function lade(id) {
       e.mesh.add(e.schimmer); e.schimmer.bind(skelett, new THREE.Matrix4());
     }
     verglase(e); vorbereite(e); deckkraft(e); filtere(e);
+    (window.requestIdleCallback ?? setTimeout)(() => vereinfache(e));
     return e;
   })().catch(f => { delete e.versprechen; throw f; });
+}
+
+// ---------- Flüssig drehen ----------
+// Alle Ebenen zusammen sind rund 1,5 Millionen Dreiecke, durchsichtig wird jedes mehrfach gezeichnet. Ruckelt das Drehen,
+// zeigt es so lange eine vereinfachte Fassung jeder Ebene in weniger Bildpunkten; sobald der Blick ruht, wieder alles.
+const SCHARF = Math.min(devicePixelRatio, 2);
+let grob = false, dreht = 0, traege = 0, davor = 0;
+async function vereinfache(e) {
+  if (e.grob || !MeshoptSimplifier.supported || e.fein.index.count < 30000) return;
+  await MeshoptSimplifier.ready;
+  // 0.002 der Ausdehnung: wenige Millimeter, so bleiben auch dünne Gefäße und Nerven erhalten
+  const [index] = MeshoptSimplifier.simplify(e.fein.index.array, e.fein.attributes.position.array, 3, 3 * Math.floor(e.fein.index.count / 12), .002);
+  const g = new THREE.BufferGeometry(); Object.assign(g.attributes, e.fein.attributes); // dieselben Punkte, nur weniger Dreiecke
+  g.setIndex(new THREE.BufferAttribute(index, 1)); e.grob = g;
+}
+function vergroebere(an) {
+  grob = an;
+  for (const e of alleTeile()) if (e.mesh) for (const m of [e.mesh, e.vorn, ...e.glas]) m.geometry = an && e.grob || e.fein;
+  renderer.setPixelRatio(an ? Math.min(SCHARF, 1) : SCHARF); neu();
+}
+// Je Bild: Zwei langsame Bilder nacheinander beim Drehen schalten auf grob, Ruhe schaltet zurück
+function fluessig(zeit) {
+  const bewegt = performance.now() < dreht;
+  traege = bewegt && davor && zeit - davor > 28 ? traege + 1 : 0;
+  davor = bewegt ? zeit : 0;
+  if (!grob && traege >= 2) vergroebere(true); else if (grob && !bewegt) vergroebere(false);
 }
 
 // Glas in zwei Zügen: zuerst nur die Tiefe, dann die Farbe der vordersten Fläche. So liegt nie mehr als eine Scheibe vor dem Gewählten.
@@ -629,6 +658,7 @@ renderer.setAnimationLoop(zeit => {
     puls.atem.value = (1 - Math.cos(zeit / 4000 * 2 * Math.PI)) / 2;
     schmutzig = true;
   }
+  fluessig(zeit);
   if (!schmutzig) return;
   schmutzig = false;
   renderer.render(szene, kamera);
@@ -819,4 +849,4 @@ await vonLink();
 $('#laden').hidden = true;
 if (puzzle.offen && !location.hash) $('#puzzleKnopf').click(); // mitten im Spiel geschlossen: dort weiter
 anSeite('bereit', { dreht:true });
-window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
+window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, get grob() { return grob; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
