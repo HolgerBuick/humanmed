@@ -236,7 +236,7 @@ async function lade(id) {
 // Alle Ebenen zusammen sind rund 1,5 Millionen Dreiecke, durchsichtig wird jedes mehrfach gezeichnet. Ruckelt das Drehen,
 // zeigt es so lange eine vereinfachte Fassung jeder Ebene in weniger Bildpunkten; sobald der Blick ruht, wieder alles.
 const SCHARF = Math.min(devicePixelRatio, 2);
-let grob = false, dreht = 0, traege = 0, davor = 0;
+let grob = false, dreht = 0, traege = 0, davor = 0, zaehGlas = false; // zaehGlas: Mit Markierung hat es hier schon geruckelt
 async function vereinfache(e) {
   if (e.grob || !MeshoptSimplifier.supported || e.fein.index.count < 30000) return;
   await MeshoptSimplifier.ready;
@@ -255,7 +255,7 @@ function fluessig(zeit) {
   const bewegt = performance.now() < dreht;
   traege = bewegt && davor && zeit - davor > 28 ? traege + 1 : 0;
   davor = bewegt ? zeit : 0;
-  if (!grob && traege >= 2) vergroebere(true); else if (grob && !bewegt) vergroebere(false);
+  if (!grob && bewegt && (traege >= 2 || zaehGlas && geist.value)) { zaehGlas ||= !!geist.value; vergroebere(true); } else if (grob && !bewegt) vergroebere(false);
 }
 
 // Glas in zwei Zügen: zuerst nur die Tiefe, dann die Farbe der vordersten Fläche. So liegt nie mehr als eine Scheibe vor dem Gewählten.
@@ -658,7 +658,11 @@ async function zeigeLaeufe() {
 let leben = false;
 $('#leben').onclick = () => { leben = !leben; $('#leben').setAttribute('aria-pressed', leben); if (!leben) puls.herz.value = puls.atem.value = 0; neu(); };
 
+// Das Drehen läuft dem Finger nach und schwingt aus. Gerechnet nach Zeit, nicht je Bild: Sonst hinge auf langsamen
+// Geräten die Ansicht Sekunden hinterher.
+let bildZeit = 0;
 renderer.setAnimationLoop(zeit => {
+  steuerung.dampingFactor = 1 - Math.pow(.75, Math.min(100, zeit - bildZeit) / 16.7); bildZeit = zeit;
   steuerung.update();
   sagDrehung();
   spiele(zeit);
