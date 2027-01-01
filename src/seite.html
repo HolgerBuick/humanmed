@@ -75,9 +75,12 @@ a.knopf { display:inline-flex; align-items:center; min-height:42px; padding:0 14
 /* Beim Spielen bleibt nur das Nötigste: Name, Stand und wenige Knöpfe, ohne Tafel */
 #puzzle.spielt { background:none; border:0; box-shadow:none; backdrop-filter:none; padding:0 8px; gap:0; max-height:none; overflow:visible; }
 #puzzle.spielt #pKopf { display:none; }
+/* Jedes Fenster unten: Name links, ✕ rechts; die Zeile bleibt beim Scrollen stehen */
+:is(.blatt:not(#menue), #karte, #puzzle) { scroll-padding-top:52px; }
+@media (orientation:portrait) and (max-width:700px) { #ebenen { max-height:52dvh; } }
+:is(.blatt:not(#menue), #karte, #puzzle) > .hb-kopf { position:sticky; top:-14px; z-index:2; margin:-8px -10px 4px 0; background:var(--fl); }
 .pZeile { display:flex; align-items:center; gap:10px; margin:0 4px 6px; text-shadow:0 0 6px var(--fl); } .pZeile div { flex:1; min-width:0; line-height:1.2; }
-.pZeile small { display:block; font-style:italic; color:var(--leise); } #puzzle .pZeile button { width:36px; padding:0; }
-.pKnoepfe { display:flex; justify-content:center; } #puzzle .pKnoepfe button { flex:1 1 auto; min-width:0; padding:0 3px; min-height:42px; white-space:nowrap; font-size:12.5px; }
+.pZeile small { display:block; font-style:italic; color:var(--leise); } .pKnoepfe { display:flex; justify-content:center; } #puzzle .pKnoepfe button { flex:1 1 auto; min-width:0; padding:0 3px; min-height:42px; white-space:nowrap; font-size:12.5px; }
 /* Erkennen: vier Antworten, immer zwei nebeneinander */
 #pAntworten { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:0 0 6px; }
 #puzzle #pAntworten button { min-height:46px; padding:4px 8px; line-height:1.2; overflow-wrap:anywhere; hyphens:auto; }
@@ -99,14 +102,15 @@ body:has(#puzzle:not([hidden])) #meldung { top:calc(62px + env(safe-area-inset-t
   .blatt, #karte, #ort, #bewegen, #puzzle { max-height:calc(100dvh - 116px); padding:8px 10px; } .ebene button { min-height:30px; }
 }
 /* Klein in eine andere Seite eingebettet (Klasse setzt groesse() in app.js): fast nur der Körper und der Name des Teils */
-.klein-drin :is(header, .blatt:not(#ebenen), #ort, #puzzle, #puzzleKnopf, .leiste button:not([data-blatt="ebenen"])), .klein-drin #karte > :not(h2), .klein-drin:has(#karte:not([hidden])) .leiste { display:none; }
+.klein-drin :is(header, .blatt:not(#ebenen), #ort, #puzzle, #puzzleKnopf, .leiste button:not([data-blatt="ebenen"])), .klein-drin #karte > :not(.hb-kopf), .klein-drin #karte .hb-zu, .klein-drin:has(#karte:not([hidden])) .leiste { display:none; }
 .klein-drin .leiste { display:flex; align-self:flex-start; width:auto; } .klein-drin .leiste button { min-height:34px; padding:0 12px; } .klein-drin #ebenen { max-height:calc(100dvh - 56px); }
 .klein-drin #karte { position:static; align-self:flex-start; width:auto; max-width:calc(100% - 20px); margin-left:10px; padding:5px 14px; } .klein-drin #karte h2 { font-size:15px; }
 .klein-drin .blicke { top:8px; } .klein-drin .links { top:8px; left:10px; } .klein-drin #meldung { bottom:50px; }
 /* Vollbild: nur der Körper; Angetipptes zeigt unten seinen Namen */
 :root:not(.nur-bild) #vollbildZu { display:none; }
 #vollbildZu { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); width:42px; padding:0; opacity:.55; }
-.nur-bild :is(header, .blicke, .links, .leiste, .blatt, #bewegen, #ort, #puzzle), .nur-bild #karte > :not(h2) { display:none; }
+.nur-bild :is(header, .blicke, .links, .leiste, .blatt, #bewegen, #ort, #puzzle), .nur-bild #karte > :not(.hb-kopf), .nur-bild #karte .hb-zu { display:none !important; }
+:is(.klein-drin, .nur-bild) #karte > .hb-kopf { position:static; margin:0; background:none; }
 .nur-bild #karte { position:static; align-self:center; width:auto; max-width:calc(100% - 20px); padding:5px 14px; } .nur-bild #karte h2 { font-size:15px; }
 /* Hell oder dunkel: aussehen.js */
 html[data-theme=light] { color-scheme:light; --fl:rgb(255 255 255 / 94%); --rand:#c6cfe2; --text:#1b2234; --leise:#545f78; --akzent:#0f766e; }
@@ -135,10 +139,11 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
 <div id="meldung" role="status"></div>
 <footer>
   <section id="karte" data-hb-zurueck="#kZu" hidden aria-live="polite">
-    <h2 id="kName"></h2><p id="kLatein" lang="la"></p><p id="kEnglisch" lang="en"></p><p id="kSystem"></p>
-    <div class="reihe"><button type="button" id="kOrt" hidden></button><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button><button type="button" id="kZu">Schließen</button></div>
+    <div class="hb-kopf"><h2 id="kName"></h2><button type="button" class="hb-zu" id="kZu" aria-label="Schließen">✕</button></div><p id="kLatein" lang="la"></p><p id="kEnglisch" lang="en"></p><p id="kSystem"></p>
+    <div class="reihe"><button type="button" id="kOrt" hidden></button><button type="button" id="kHeran">Heranholen</button><button type="button" id="kNur">Nur das</button><button type="button" id="kWeg">Ausblenden</button></div>
   </section>
   <section class="blatt" id="bewegen" hidden data-hb-zurueck='.leiste [data-blatt="bewegen"]' aria-label="Bewegen">
+    <div class="hb-kopf"><b class="hb-titel">Bewegen</b><button type="button" class="hb-zu" data-zu="bewegen" aria-label="Schließen">✕</button></div>
     <div class="kopfzeile" id="wahl" hidden><b id="laufName"></b><button type="button" id="ruhe" hidden>⟲ Zurück</button><button type="button" id="andere">Andere</button></div>
     <div class="reihe" id="laeufe"><button type="button" id="selbst" aria-pressed="false"><hb-z n="hand"></hb-z> Selbst bewegen</button><button type="button" id="leben" aria-pressed="false"><hb-z n="herz"></hb-z> Herzschlag</button></div>
     <div class="zeile" id="spieler" hidden><button type="button" class="rund" id="halt" aria-label="Anhalten"><hb-z n="pause"></hb-z></button><input type="range" id="stand" min="0" max="1000" value="0" aria-label="Stelle in der Bewegung"><button type="button" class="rund" id="tempo" aria-label="Tempo: normal">1×</button></div>
@@ -150,6 +155,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   </section>
   <section class="blatt" id="orte" hidden data-hb-zurueck='.leiste [data-blatt="orte"]' aria-label="Einzelne Körperteile"></section>
   <section class="blatt" id="ebenen" hidden data-hb-zurueck='.leiste [data-blatt="ebenen"]' aria-label="Körpersysteme ein- und ausblenden">
+    <div class="hb-kopf"><b class="hb-titel">Ebenen</b><button type="button" class="hb-zu" data-zu="ebenen" aria-label="Schließen">✕</button></div>
     <p class="klein">Name: ein und aus. Regler nach links: durchsichtig.</p>
     <div id="deckregler"></div>
   </section>
@@ -169,7 +175,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
     <label class="zeile">Auseinander<input type="range" id="oAus" min="0" max="150" value="0"></label>
   </section>
   <section id="puzzle" class="feld" hidden data-hb-zurueck="#pZu" aria-label="Puzzle">
-    <div class="kopfzeile" id="pKopf"><b>Puzzle</b><button type="button" id="pZu" aria-label="Puzzle beenden">✕</button></div>
+    <div class="hb-kopf" id="pKopf"><b class="hb-titel">Puzzle</b><button type="button" class="hb-zu" id="pZu" aria-label="Puzzle beenden">✕</button></div>
     <div id="pWahl">
       <div class="reihe" id="pArt" role="group" aria-label="Spiel"></div>
       <div class="reihe" id="pWer" role="group" aria-label="Körper"></div>
@@ -180,7 +186,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
       <div id="pOnline"><button type="button" id="pOnlineKnopf">Auf allen Geräten speichern</button></div>
     </div>
     <div id="pSpiel" hidden>
-      <div class="pZeile"><div><b id="pName"></b><small id="pLatein"></small></div><span id="pStand"></span><button type="button" id="pRaus" aria-label="Puzzle beenden">✕</button></div>
+      <div class="pZeile"><div><b id="pName"></b><small id="pLatein"></small></div><span id="pStand"></span><button type="button" class="hb-zu" id="pRaus" aria-label="Puzzle beenden">✕</button></div>
       <div id="pAntworten" role="group" aria-label="Was ist das?" hidden></div>
       <div class="pKnoepfe hb-werk"><button type="button" id="pTipp">Tipp</button><button type="button" id="pDrehen">Drehen</button><button type="button" id="pKippen">Kippen</button><button type="button" id="pWeiter">Später</button><button type="button" id="pEin">Lösen</button><button type="button" id="pKarte">+ Karte</button><button type="button" id="pNeu">Von vorn</button><button type="button" id="pAnders">Auswahl</button></div>
     </div>

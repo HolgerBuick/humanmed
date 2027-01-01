@@ -438,7 +438,7 @@ async function nimmFund(id, nr) {
   filtereAlle(); waehle(e, +nr); heran(gewaehlt); sagWeiter(e, +nr);
 }
 // ---------- Einzelansichten ----------
-$('#orte').innerHTML = '<p class="klein">Ein Körperteil allein ansehen. Schneller geht es mit Doppeltippen auf den Körper.</p><div class="reihe">'
+$('#orte').innerHTML = '<div class="hb-kopf"><b class="hb-titel">Körperteile</b><button type="button" class="hb-zu" data-zu="orte" aria-label="Schließen">✕</button></div><p class="klein">Ein Körperteil allein ansehen. Schneller geht es mit Doppeltippen auf den Körper.</p><div class="reihe">'
   + ORTE.map(o => `<button type="button" data-ort="${o.id}">${o.kurz}</button>`).join('') + '</div>';
 $('#orte').onclick = ev => { const b = ev.target.closest('[data-ort]'); if (b) oeffne(ORTE.find(o => o.id === b.dataset.ort), 1); };
 let vorOrt = null; // eingeschaltete Ebenen und Blick vor der Einzelansicht
@@ -774,6 +774,8 @@ addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) bi
 addEventListener('keydown', ev => { if (ev.key === 'Escape') bildAllein(false); });
 
 // ---------- Ohne Netz (Installieren, Herunterladen und Teilen macht menue.js) ----------
+// ✕ oben rechts schließt ein Fenster wie sein Knopf unten in der Leiste
+addEventListener('click', ev => { const z = ev.target.closest('[data-zu]'); if (z) $(`.leiste [data-blatt="${z.dataset.zu}"]`).click(); });
 document.querySelectorAll('[data-blatt]').forEach(b => b.onclick = () => {
   const blatt = $('#' + b.dataset.blatt), auf = blatt.hidden;
   schliesseBlaetter(); if (auf && blatt.id === 'bewegen') verlasse();
