@@ -19,9 +19,6 @@
 html, body { margin:0; height:100%; overflow:hidden; }
 body { background:radial-gradient(120% 90% at 50% 35%, #202c48, #0a0e18 75%); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color:transparent; }
 #buehne { position:fixed; inset:0; width:100%; height:100%; touch-action:none; outline:none; }
-#pRing { position:fixed; box-sizing:border-box; border:3px solid #ff2bd6; border-radius:50%; box-shadow:0 0 0 2px #fff, inset 0 0 0 2px #fff; pointer-events:none; animation:pRing .9s ease-in-out infinite alternate; }
-@keyframes pRing { to { transform:scale(1.18); opacity:.55; } }
-@media (prefers-reduced-motion:reduce) { #pRing { animation:none; } }
 button, input { font:inherit; color:inherit; }
 button { cursor:pointer; min-height:42px; padding:0 14px; border:1px solid var(--rand); border-radius:8px; background:var(--fl); }
 button[aria-pressed="true"] { border-color:var(--akzent); background:#17424a; }

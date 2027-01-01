@@ -273,7 +273,7 @@ await kontext.setOffline(true);
 await s.reload(); await bereit();
 await s.click('[data-blatt="ebenen"]'); await s.click('[data-ebene="nerven"]'); await s.waitForFunction(() => humanmed.ebenen.nerven.mesh?.visible, null, { timeout:120000 });
 };
-// Erkennen: Ein Teil blinkt, vier Namen aus derselben Ebene stehen zur Wahl
+// Erkennen: Ein Teil glimmt, vier Namen aus derselben Ebene stehen zur Wahl
 teile.Erkennen = async ({ s }) => {
 const frage = () => s.evaluate(() => { const l = humanmed.puzzle.lauf, t = humanmed.puzzle.teil; return { richtig:t && l.optionen.indexOf(t), namen:l.optionen.map(o => o.stamm), ebenen:l.optionen.map(o => o.ebene) }; });
 const antworten = s.locator('#pAntworten button'), stand = () => s.locator('#pStand').innerText();
@@ -287,6 +287,7 @@ const pruefe = async was => {
 };
 await s.click('#puzzleKnopf'); await s.click('[data-art="raten"]'); await s.click('[data-pe="organe"]'); await s.click('[data-pe="muskeln"]'); await s.selectOption('#pOrt', '');
 await spiele();
+assert.equal(await s.locator('#pRing').count(), 0, 'kein Ring mehr');
 for (let i = 0; i < 6; i++) { await pruefe('Mann ' + i); await s.click('#pWeiter'); }
 await erreichbar(s, '[data-antwort], #pWeiter, #pAnders, #pRaus');
 await s.setViewportSize({ width:844, height:390 }); await erreichbar(s, '[data-antwort], #pWeiter, #pAnders, #pRaus'); await s.setViewportSize({ width:390, height:780 });

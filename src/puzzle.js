@@ -1,6 +1,6 @@
 // Puzzle: Ein Teil nach dem anderen, zufällig gewählt, an seinen Platz ziehen.
 // Das lose Teil hängt an der Kamera: Es dreht sich nicht mit, wenn man den Körper dreht.
-// Erkennen (umgekehrt): Ein Teil blinkt am Körper, dazu vier Namen zur Wahl (auswahl.js).
+// Erkennen (umgekehrt): Ein Teil glimmt am Körper, dazu vier Namen zur Wahl (auswahl.js).
 // Spielstand: auf dem Gerät; mit dem gemeinsamen Code auf allen Geräten (stand.js aus der Konsole).
 // Mann: die Teile des Modells selbst, grob (je Körperabschnitt) oder fein (jeder Knochen, Nerv, jede Ader).
 // Frau: eigenes Modell (frau/koerper.glb), nur grob.
@@ -26,7 +26,7 @@ const BUECHER = { 'skeletal-system':'Skelett', 'muscular-system':'Muskeln', 'car
   'immune-system':'Immunsystem', 'skin-and-senses':'Haut und Sinne' };
 const lese = (k, sonst) => { try { return JSON.parse(localStorage.getItem(k)) ?? sonst; } catch { return sonst; } };
 const schreibe = (k, x) => { try { localStorage.setItem(k, JSON.stringify(x)); } catch {} };
-const PINK = '#ff2bd6', WEISS = new THREE.Color('#ffffff');
+const PINK = '#e63cc0', HELL = new THREE.Color('#ffe0f6');
 const WORT = s => s === 'l' ? 'links' : s === 'r' ? 'rechts' : '';
 
 export function bauePuzzle(app) {
@@ -273,7 +273,7 @@ export function bauePuzzle(app) {
     ansicht(true); $('#pAntworten').hidden = !lauf.raten; app.groesse(); rahme();
     const vorige = lauf.teile.find(p => p.id === alt?.weiter && !p.da);
     hole(vorige ?? lauf.teile.find(p => !p.da)); merke();
-    app.melde(lauf.fehlen ? `${lauf.teile.length} Teile. Ohne Bild im Körper: ${lauf.fehlen}.` : lauf.raten ? 'Was blinkt am Körper?' : 'Zieh das Teil an seinen Platz.', 4000);
+    app.melde(lauf.fehlen ? `${lauf.teile.length} Teile. Ohne Bild im Körper: ${lauf.fehlen}.` : lauf.raten ? 'Was leuchtet am Körper?' : 'Zieh das Teil an seinen Platz.', 4000);
   }
   async function zeigeKoerper() {
     const an = lauf.grund ? [] : lauf.an;
@@ -300,7 +300,7 @@ export function bauePuzzle(app) {
     $('#pStand').textContent = `${lauf.teile.length - offen} / ${lauf.teile.length}`;
     // Beim Erkennen steht der Name erst da, wenn geantwortet ist
     $('#pName').textContent = !sel ? (raten ? 'Geschafft! Alles erkannt.' : 'Geschafft! Alles ist an seinem Platz.') : !raten ? sel.name
-      : !antwort ? 'Was blinkt hier?' : antwort === sel ? `✓ ${sel.name}` : `✗ Das war: ${sel.name}`;
+      : !antwort ? 'Was leuchtet hier?' : antwort === sel ? `✓ ${sel.name}` : `✗ Das war: ${sel.name}`;
     $('#pLatein').textContent = !raten || antwort ? sel?.latein ?? '' : '';
     for (const id of ['#pTipp', '#pDrehen', '#pEin']) $(id).hidden = !sel || raten;
     $('#pWeiter').hidden = !sel || antwort === sel;
@@ -371,15 +371,6 @@ export function bauePuzzle(app) {
     }; });
     return m;
   }
-  // Ein pulsierender Ring zeigt, wo man hinschauen muss; um große Teile braucht es keinen
-  const ring = document.createElement('div'); ring.id = 'pRing'; ring.hidden = true; renderer.domElement.after(ring);
-  function zeigeRing(p) {
-    const { min, max } = p.box, ecken = [0,1,2,3,4,5,6,7].map(i => bild(new THREE.Vector3((i & 1 ? max : min).x, (i & 2 ? max : min).y, (i & 4 ? max : min).z)));
-    const xs = ecken.map(e => e.x), ys = ecken.map(e => e.y), l = Math.min(...xs), r = Math.max(...xs), o = Math.min(...ys), u = Math.max(...ys);
-    const d = Math.max(52, Math.hypot(r - l, u - o) + 16);
-    ring.hidden = d > renderer.domElement.clientHeight * .4;
-    Object.assign(ring.style, { left:(l + r - d) / 2 + 'px', top:(o + u - d) / 2 + 'px', width:d + 'px', height:d + 'px' });
-  }
   function halteAn() { for (const f of fluege) f.ende(); fluege.clear(); blitze.clear(); ablage.visible = true; clearTimeout(weiterUhr); }
   // Ein Teil am Platz, einfarbig und durch alles hindurch zu sehen
   function faerbe(p, farbe, deckt) {
@@ -397,13 +388,16 @@ export function bauePuzzle(app) {
     lauf.optionen = p ? mische([p, ...falsche(merkmal(p), lauf.vorrat.map(merkmal)).map(k => k.p)]) : [];
     aktualisiere();
     if (!p) return;
-    // Wechselt zwischen Pink und Weiß: Eines von beiden hebt sich von jeder Ebene ab (Nerven sind gelb, Lymphe grün, Adern rot und blau)
+    // Glimmt einmal kurz hell auf, danach wandert die Farbe ganz langsam (alle 5 Sekunden) zwischen Pink und Rosa:
+    // nichts blinkt und nichts bewegt sich, das belastet manche Menschen. Wer weniger Bewegung wünscht, sieht nur die Farbe.
     const m = verstaerke(faerbe(p, PINK, 1)); schatten.add(m);
+    const seit = performance.now();
     animiere(zeit => {
-      if (m.parent !== schatten || lauf?.antwort) { if (!lauf || lauf.antwort || !sel) ring.hidden = true; return true; }
-      const x = ruhig.matches ? 0 : .5 - .5 * Math.cos(zeit / 140);
-      m.traverse(o => { if (o.isMesh) o.material.color.set(PINK).lerp(WEISS, x); });
-      zeigeRing(p); return false;
+      if (m.parent !== schatten || lauf?.antwort) return true;
+      const t = ruhig.matches ? Infinity : Math.max(0, zeit - seit);
+      const auf = t < 1600 ? Math.sin(Math.PI * t / 1600) : 0, atem = t > 1600 && t < Infinity ? .5 - .5 * Math.cos((t - 1600) / 5000 * 2 * Math.PI) : 0;
+      m.traverse(o => { if (o.isMesh) { o.material.color.set(PINK).lerp(HELL, Math.max(auf * .85, atem * .55)); o.material.opacity = .92 - atem * .14; } });
+      return false;
     });
     app.groesse(); zeigeStelle(p);
   }
@@ -444,7 +438,7 @@ export function bauePuzzle(app) {
   $('#pAntworten').onclick = ev => {
     const b = ev.target.closest('button'); if (!b || !sel || lauf.antwort) return;
     const p = sel; lauf.antwort = lauf.optionen[+b.dataset.antwort];
-    schatten.clear(); schatten.add(verstaerke(faerbe(p, lauf.antwort === p ? '#3ddc84' : PINK, .85))); ring.hidden = true;
+    schatten.clear(); schatten.add(verstaerke(faerbe(p, lauf.antwort === p ? '#3ddc84' : PINK, .85)));
     if (lauf.antwort === p) { p.da = true; merke(); weiterUhr = setTimeout(() => { if (sel === p) naechstes(); }, 1400); }
     aktualisiere();
   };
@@ -553,7 +547,7 @@ export function bauePuzzle(app) {
     if (!vorher) return;
     if (lauf) merke();
     stand.offen = false; sichere();
-    start++; halteAn(); ring.hidden = true; zug = sel = null; steuerung.enabled = true; schatten.clear(); gruppe.clear(); ablage.clear(); app.neu();
+    start++; halteAn(); zug = sel = null; steuerung.enabled = true; schatten.clear(); gruppe.clear(); ablage.clear(); app.neu();
     const hatte = lauf; lauf = null; zu = null; ansicht(false);
     if (hatte) { for (const p of hatte.teile) p.netz = null; app.EBENEN.forEach(([id]) => app.zeige(id, vorher.includes(id))); app.filtereAlle(); Object.values(ebenen).forEach(e => e.mesh && app.deckkraft(e)); }
     if (bleibt) return zeigeWahl();
