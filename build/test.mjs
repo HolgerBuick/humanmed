@@ -225,6 +225,11 @@ const richtung = () => f.evaluate(() => humanmed.steuerung.object.position.clone
 const vorher = await s.evaluate(() => dreh.length); await drehe([1, 0, 0]); await s.waitForTimeout(600);
 assert.ok((await richtung())[0] > .99, 'drehe'); assert.equal(await s.evaluate(() => dreh.length), vorher, 'kein Echo');
 await drehe([0, 0, 1]); await s.waitForTimeout(400);
+// Während hier gezogen wird, schwingt die andere App vielleicht noch nach: Der Finger hat Vorrang und wird weiter gemeldet
+await s.mouse.move(100, 120); await s.mouse.down(); await s.mouse.move(160, 120, { steps:4 }); await s.waitForTimeout(900);
+const gemeldet = await s.evaluate(() => dreh.length); await drehe([0, 0, 1]); await s.waitForTimeout(400);
+assert.ok((await richtung())[2] < .99, 'gehalten'); await s.mouse.move(220, 120, { steps:4 }); await s.waitForTimeout(400); assert.ok(await s.evaluate(() => dreh.length) > gemeldet, 'wird gemeldet');
+await s.mouse.up(); await s.waitForTimeout(1500); await drehe([0, 0, 1]); await s.waitForTimeout(400); assert.ok((await richtung())[2] > .99, 'nach dem Loslassen gilt wieder der fremde Blick');
 // Strg + Ziehen dreht (statt zu schieben)
 const ziel = await f.evaluate(() => humanmed.steuerung.target.toArray()), alt = await richtung();
 await s.keyboard.down('Control'); await s.mouse.move(100, 120); await s.mouse.down(); await s.mouse.move(180, 140, { steps:6 }); await s.mouse.up(); await s.keyboard.up('Control'); await s.waitForTimeout(900);

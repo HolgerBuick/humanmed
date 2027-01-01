@@ -687,7 +687,7 @@ addEventListener('message', ev => {
   if (!DRIN || ev.source !== parent || ev.data?.method !== 'drehe') return;
   const b = ev.data.params?.blick;
   verbunden = Array.isArray(b) && b.length === 3 && b.every(Number.isFinite) ? b : null;
-  if (!verbunden) return;
+  if (!verbunden || finger) return; // Hier liegt gerade ein Finger: Er hat Vorrang vor der anderen App, die vielleicht noch nachschwingt
   selbstGedreht = false; steuerung._sphericalDelta.set(0, 0, 0);
   const d = kamera.position.distanceTo(steuerung.target);
   kamera.position.set(...verbunden).normalize().multiplyScalar(d).add(steuerung.target);
