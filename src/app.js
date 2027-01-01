@@ -857,6 +857,8 @@ blick();
 await zeige('skelett', true);
 await vonLink();
 $('#laden').hidden = true;
-if (puzzle.offen && !location.hash) $('#puzzleKnopf').click(); // mitten im Spiel geschlossen: dort weiter
+// Mitten im Spiel geschlossen: Auf dem Startbild (menue.js) heißt „Weitermachen“ dann dort weiter
+if (puzzle.offen && window.hbStart?.offen) window.hbStart.mehr({ weiter: () => $('#puzzleKnopf').click(), neu: () => puzzle.ende() });
+else if (puzzle.offen && !location.hash) $('#puzzleKnopf').click();
 anSeite('bereit', { dreht:true });
 window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, get grob() { return grob; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
