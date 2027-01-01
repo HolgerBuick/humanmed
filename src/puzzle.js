@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { name as frauName } from './frau-namen.js';
 import { art, falsche } from './auswahl.js';
+import { markiere } from './marke.js';
 
 const $ = s => document.querySelector(s);
 const PUZZLE_EBENEN = [['skelett','Knochen'],['muskeln','Muskeln'],['kreislauf','Adern'],['nerven','Nerven'],['organe','Organe'],['lymphe','Lymphe'],['baender','Bänder']];
@@ -26,7 +27,7 @@ const BUECHER = { 'skeletal-system':'Skelett', 'muscular-system':'Muskeln', 'car
   'immune-system':'Immunsystem', 'skin-and-senses':'Haut und Sinne' };
 const lese = (k, sonst) => { try { return JSON.parse(localStorage.getItem(k)) ?? sonst; } catch { return sonst; } };
 const schreibe = (k, x) => { try { localStorage.setItem(k, JSON.stringify(x)); } catch {} };
-const PINK = '#e63cc0', HELL = new THREE.Color('#ffe0f6');
+const RICHTIG = '#3ddc84', FALSCH = '#ff5a5a';
 const WORT = s => s === 'l' ? 'links' : s === 'r' ? 'rechts' : '';
 
 export function bauePuzzle(app) {
@@ -36,7 +37,7 @@ export function bauePuzzle(app) {
   const stand = Object.assign({ wahl:{}, stände:{}, weiter:false, offen:false }, lese('humanmed-puzzle', {}));
   delete stand.sets; delete stand.t;   // von früher
   const lernlisten = () => lese('hb:kartensets', []);   // aus „Lernen“
-  const wahl = Object.assign({ art:'setzen', wer:'mann', ort:'hand', fein:true, schwer:false, ebenen:['skelett'] }, stand.wahl); stand.wahl = wahl;
+  const wahl = Object.assign({ art:'setzen', wer:'mann', ort:'hand', fein:true, ebenen:['skelett'] }, stand.wahl); stand.wahl = wahl;
   let lauf = null, zug = null, sel = null, frauModell = null, start = 0, liste_ = null;
   const gruppe = new THREE.Group(), schatten = new THREE.Group(), ablage = new THREE.Group(); szene.add(gruppe, schatten); kamera.add(ablage);
   const sichere = () => schreibe('humanmed-puzzle', stand);
@@ -72,7 +73,6 @@ export function bauePuzzle(app) {
   function zeigeWahl() {
     const frau = wahl.wer === 'frau', raten = wahl.art === 'raten';
     $('#pArt').innerHTML = knopf('art','setzen','Einsetzen',!raten) + knopf('art','raten','Erkennen',raten);
-    $('#pSchwer').hidden = raten;
     const gruppeVon = (name, l) => l.length ? `<optgroup label="${name}">${l.join('')}</optgroup>` : '';
     const opt = (v, n) => `<option value="${v}">${String(n).replace(/[<&]/g, ' ')}</option>`;
     $('#pOrt').innerHTML = opt('', 'Ganzer Mensch') + app.ORTE.map(o => opt(o.id, o.name)).join('')
@@ -85,19 +85,17 @@ export function bauePuzzle(app) {
     $('#pFein').hidden = $('#pEbenen').hidden = karten;
     $('#pFein').innerHTML = knopf('fein',0,'Grob',!wahl.fein) + knopf('fein',1,'Fein: jedes einzelne Teil',wahl.fein);
     $('#pEbenen').innerHTML = PUZZLE_EBENEN.filter(([id]) => !frau || FRAU_GRUPPEN[id]).map(([id, n]) => knopf('pe',id,n,wahl.ebenen.includes(id))).join('');
-    $('#pSchwer').setAttribute('aria-pressed', wahl.schwer);
     const alt = stand.stände[schluesselVon(wahl)];
     $('#pStart').textContent = alt?.da.length ? `Weiterspielen (${alt.da.length} ${raten ? 'erkannt' : 'eingesetzt'})` : raten ? 'Erkennen starten' : 'Puzzle starten';
     zeigeCode();
   }
   $('#pWahl').onclick = ev => {
-    const b = ev.target.closest('#pArt button, #pWer button, #pFein button, #pEbenen button, #pSchwer'); if (!b) return;
+    const b = ev.target.closest('#pArt button, #pWer button, #pFein button, #pEbenen button'); if (!b) return;
     const d = b.dataset;
     if (d.art) wahl.art = d.art;
     if (d.wer) wahl.wer = d.wer;
     if (d.fein) wahl.fein = d.fein === '1';
     if (d.pe) wahl.ebenen = wahl.ebenen.includes(d.pe) ? wahl.ebenen.filter(x => x !== d.pe) : [...wahl.ebenen, d.pe];
-    if (b.id === 'pSchwer') wahl.schwer = !wahl.schwer;
     merke(); zeigeWahl();
   };
   $('#pOrt').onchange = ev => { wahl.ort = ev.target.value; merke(); zeigeWahl(); };
@@ -272,8 +270,46 @@ export function bauePuzzle(app) {
     stand.weiter = stand.offen = true;
     ansicht(true); $('#pAntworten').hidden = !lauf.raten; app.groesse(); rahme();
     const vorige = lauf.teile.find(p => p.id === alt?.weiter && !p.da);
-    hole(vorige ?? lauf.teile.find(p => !p.da)); merke();
-    app.melde(lauf.fehlen ? `${lauf.teile.length} Teile. Ohne Bild im Körper: ${lauf.fehlen}.` : lauf.raten ? 'Was leuchtet am Körper?' : 'Zieh das Teil an seinen Platz.', 4000);
+    const los = () => {
+      hole(vorige ?? lauf.teile.find(p => !p.da)); merke();
+      app.melde(lauf.fehlen ? `${lauf.teile.length} Teile. Ohne Bild im Körper: ${lauf.fehlen}.` : lauf.raten ? 'Was leuchtet am Körper?' : 'Zieh das Teil an seinen Platz.', 4000);
+    };
+    if (!lauf.raten && !lauf.teile.some(p => p.da)) zerlege(los); else los();
+  }
+
+  // ---------- Auftakt ----------
+  // Ein neues Spiel beginnt zusammengesetzt; dann fliegen die Teile drehend auseinander, viele zugleich,
+  // so dauert es auch bei Hunderten nur wenige Sekunden. Ein Tipp auf den Körper überspringt das.
+  const auftakt = new THREE.Group(); szene.add(auftakt);
+  let ueberspringe = null;
+  function zerlege(danach) {
+    if (ruhig.matches) return danach();
+    const meins = lauf, mitte = lauf.kasten.getCenter(new THREE.Vector3()), g = lauf.kasten.getSize(new THREE.Vector3());
+    const weit = Math.max(g.y, g.x, 14) * 1.6, zufall = () => Math.random() * 2 - 1;
+    const STEHT = 900, FLUG = 1100, streuung = Math.min(2600, lauf.teile.length * 300);
+    const los = mische(lauf.teile.map(p => {
+      const m = p.baue(); m.position.copy(p.home); auftakt.add(m);
+      // nach außen, von der Mitte weg, etwas gestreut
+      const r = p.home.clone().sub(mitte).setZ(0).normalize().add(new THREE.Vector3(zufall(), zufall(), zufall() * .5)).normalize();
+      return { m, von:p.home, nach:p.home.clone().addScaledVector(r, weit), achse:new THREE.Vector3(zufall(), zufall(), zufall()).normalize(), winkel:(2 + Math.random() * 3) * (Math.random() < .5 ? -1 : 1) };
+    }));
+    lauf.auftakt = true; sel = null; aktualisiere();
+    let t0 = 0, bilder = 0; // die Uhr läuft erst, wenn das Ganze zu sehen ist: das erste Bild braucht manchmal lange
+    const fertig = () => { ueberspringe = null; auftakt.clear(); if (lauf !== meins) return; lauf.auftakt = false; danach(); };
+    ueberspringe = fertig;
+    animiere(zeit => {
+      if (ueberspringe !== fertig) return true; // abgebrochen
+      if (bilder++ < 2) t0 = performance.now();
+      const t = zeit - t0 - STEHT;
+      let alle = true;
+      los.forEach((x, i) => {
+        const a = Math.min(1, Math.max(0, (t - i / Math.max(1, los.length - 1) * streuung) / FLUG)), w = a * a; // löst sich langsam und wird schneller
+        x.m.position.lerpVectors(x.von, x.nach, w); x.m.quaternion.setFromAxisAngle(x.achse, x.winkel * a); x.m.visible = a < 1;
+        if (a < 1) alle = false;
+      });
+      if (!alle) return false;
+      setTimeout(fertig); return true;
+    });
   }
   async function zeigeKoerper() {
     const an = lauf.grund ? [] : lauf.an;
@@ -296,29 +332,33 @@ export function bauePuzzle(app) {
     const liegt = p => lauf.raten || p.da && !p.fliegt;
     zu = lauf.grund ? new Set() : new Set([...lauf.da, ...lauf.teile.filter(p => liegt(p) && p.nrn).flatMap(p => p.nrn.map(([e, n]) => e + n))]);
     app.filtereAlle();
-    const offen = lauf.teile.filter(p => !p.da).length, raten = lauf.raten, antwort = lauf.antwort;
+    const offen = lauf.teile.filter(p => !p.da).length, raten = lauf.raten, antwort = lauf.antwort, baut = lauf.auftakt;
     $('#pStand').textContent = `${lauf.teile.length - offen} / ${lauf.teile.length}`;
     // Beim Erkennen steht der Name erst da, wenn geantwortet ist
-    $('#pName').textContent = !sel ? (raten ? 'Geschafft! Alles erkannt.' : 'Geschafft! Alles ist an seinem Platz.') : !raten ? sel.name
+    $('#pName').textContent = baut ? 'Gleich geht’s los …' : !sel ? (raten ? 'Geschafft! Alles erkannt.' : 'Geschafft! Alles ist an seinem Platz.') : !raten ? sel.name
       : !antwort ? 'Was leuchtet hier?' : antwort === sel ? `✓ ${sel.name}` : `✗ Das war: ${sel.name}`;
     $('#pLatein').textContent = !raten || antwort ? sel?.latein ?? '' : '';
-    for (const id of ['#pTipp', '#pDrehen', '#pEin']) $(id).hidden = !sel || raten;
+    for (const id of ['#pTipp', '#pEin']) $(id).hidden = !sel || raten;
     $('#pWeiter').hidden = !sel || antwort === sel;
     $('#pWeiter').textContent = antwort ? 'Weiter' : 'Später';
     $('#pKarte').hidden = !sel || wahl.wer === 'frau' || raten && !antwort;
-    $('#pNeu').hidden = !!sel;
-    $('#pKippen').hidden = !(wahl.schwer && sel && !raten);
+    $('#pNeu').hidden = !!sel || baut;
     if (raten) zeigeAntworten();
     app.neu();
   }
-  function zeigeSchatten(p) {
+  // Die Markierung (marke.js): das Teil an seinem Platz, der Körper darum wird zu Glas
+  function zeigeSchatten(p, farbe) {
     schatten.clear();
-    if (p) {
-      const m = p.baue(); m.position.copy(p.home);
-      m.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshBasicMaterial({ color:'#4fd1c5', transparent:true, opacity:.32, depthTest:false, depthWrite:false }); o.renderOrder = 20; } });
-      schatten.add(m);
-    }
-    app.neu();
+    if (p) { const m = markiere(p.baue(), farbe); m.position.copy(p.home); schatten.add(m); }
+    glas(!!p);
+  }
+  function glas(an) {
+    app.glasAn(an);
+    // Die Frau besteht aus eigenen Netzen; ihre Haut ist schon fast durchsichtig
+    gruppe.traverse(o => {
+      const m = o.material; if (!o.isMesh || !m.isMeshStandardMaterial) return;
+      m.transparent = an; m.opacity = an ? .22 : 1; m.depthWrite = !an; m.needsUpdate = true;
+    });
   }
 
   // ---------- Bewegtes ----------
@@ -360,18 +400,7 @@ export function bauePuzzle(app) {
     const m = faerbe(p, '#4fd1c5', .7), wieWeit = ab(500); blitze.add(m);
     animiere(zeit => { const x = wieWeit(zeit); m.traverse(o => { if (o.isMesh) o.material.opacity = .7 * (1 - x); }); if (x < 1) return false; m.removeFromParent(); return true; });
   }
-  // Feine Teile (Nerven, Lymphknoten) sind aus der Ferne nur Bruchteile eines Bildpunkts dick: rundum um einige Bildpunkte verstärken
-  const dicke = { value:0 };
-  function verstaerke(m) {
-    dicke.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) / (renderer.domElement.clientHeight || 1);
-    m.traverse(o => { if (o.isMesh) o.material.onBeforeCompile = s => {
-      s.uniforms.uDicke = dicke;
-      s.vertexShader = 'uniform float uDicke;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-        mvPosition.xyz += normalize(normalMatrix * normal) * uDicke * -mvPosition.z; gl_Position = projectionMatrix * mvPosition;`);
-    }; });
-    return m;
-  }
-  function halteAn() { for (const f of fluege) f.ende(); fluege.clear(); blitze.clear(); ablage.visible = true; clearTimeout(weiterUhr); }
+  function halteAn() { for (const f of fluege) f.ende(); fluege.clear(); blitze.clear(); ablage.visible = true; clearTimeout(weiterUhr); ueberspringe = null; auftakt.clear(); }
   // Ein Teil am Platz, einfarbig und durch alles hindurch zu sehen
   function faerbe(p, farbe, deckt) {
     const m = p.baue(); m.position.copy(p.home);
@@ -384,21 +413,11 @@ export function bauePuzzle(app) {
   const mische = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
   let weiterUhr = 0;
   function frage(p) {
-    clearTimeout(weiterUhr); lauf.antwort = null; schatten.clear(); sel = p ?? null;
+    clearTimeout(weiterUhr); lauf.antwort = null; zeigeSchatten(null); sel = p ?? null;
     lauf.optionen = p ? mische([p, ...falsche(merkmal(p), lauf.vorrat.map(merkmal)).map(k => k.p)]) : [];
     aktualisiere();
     if (!p) return;
-    // Glimmt einmal kurz hell auf, danach wandert die Farbe ganz langsam (alle 5 Sekunden) zwischen Pink und Rosa:
-    // nichts blinkt und nichts bewegt sich, das belastet manche Menschen. Wer weniger Bewegung wünscht, sieht nur die Farbe.
-    const m = verstaerke(faerbe(p, PINK, 1)); schatten.add(m);
-    const seit = performance.now();
-    animiere(zeit => {
-      if (m.parent !== schatten || lauf?.antwort) return true;
-      const t = ruhig.matches ? Infinity : Math.max(0, zeit - seit);
-      const auf = t < 1600 ? Math.sin(Math.PI * t / 1600) : 0, atem = t > 1600 && t < Infinity ? .5 - .5 * Math.cos((t - 1600) / 5000 * 2 * Math.PI) : 0;
-      m.traverse(o => { if (o.isMesh) { o.material.color.set(PINK).lerp(HELL, Math.max(auf * .85, atem * .55)); o.material.opacity = .92 - atem * .14; } });
-      return false;
-    });
+    zeigeSchatten(p);
     app.groesse(); zeigeStelle(p);
   }
   // Die Kamera fliegt hin: kleine Teile aus der Nähe, mit genug Umgebung zum Wiedererkennen; hinten liegende von hinten
@@ -438,7 +457,7 @@ export function bauePuzzle(app) {
   $('#pAntworten').onclick = ev => {
     const b = ev.target.closest('button'); if (!b || !sel || lauf.antwort) return;
     const p = sel; lauf.antwort = lauf.optionen[+b.dataset.antwort];
-    schatten.clear(); schatten.add(verstaerke(faerbe(p, lauf.antwort === p ? '#3ddc84' : PINK, .85)));
+    zeigeSchatten(p, lauf.antwort === p ? RICHTIG : FALSCH);
     if (lauf.antwort === p) { p.da = true; merke(); weiterUhr = setTimeout(() => { if (sel === p) naechstes(); }, 1400); }
     aktualisiere();
   };
@@ -455,6 +474,14 @@ export function bauePuzzle(app) {
     ablage.scale.setScalar(f * nah / d);
     ablage.updateMatrixWorld(true);
   }
+  // Nähert sich das gezogene Teil seinem Platz, dreht es sich so, wie der Körper dort gerade steht.
+  function drehePassend(p, r) {
+    richte();
+    const a = bild(ablage.getWorldPosition(new THREE.Vector3())), b = bild(p.home), H = renderer.domElement.clientHeight;
+    const weitab = Math.max(3 * r, Math.min(renderer.domElement.clientWidth, H) * .5);
+    const naehe = Math.min(1, Math.max(0, (weitab - Math.hypot(a.x - b.x, a.y - b.y)) / (weitab - r)));
+    p.netz.quaternion.identity().slerp(kamera.quaternion.clone().invert(), naehe * naehe * (3 - 2 * naehe));
+  }
   steuerung.addEventListener('change', richte);
   function hole(p) {
     if (lauf.raten) return frage(p);
@@ -463,7 +490,6 @@ export function bauePuzzle(app) {
     if (p) {
       p.netz = p.baue(); ablage.add(p.netz); p.wo = PLATZ(); p.hilfe = false;
       const g = p.box.getSize(new THREE.Vector3()); p.mass = Math.max(g.x, g.y, g.z * .6, .1);
-      if (wahl.schwer) p.netz.quaternion.setFromAxisAngle(new THREE.Vector3().setComponent(Math.random() * 3 | 0, 1), (1 + (Math.random() * 3 | 0)) * Math.PI / 2);
       richte();
     }
     aktualisiere();
@@ -479,8 +505,6 @@ export function bauePuzzle(app) {
   const bild = v => { const r = renderer.domElement.getBoundingClientRect(), q = v.clone().project(kamera); return { x:(q.x + 1) / 2 * r.width + r.left, y:(1 - q.y) / 2 * r.height + r.top }; };
   const teilBild = () => { richte(); return bild(ablage.getWorldPosition(new THREE.Vector3())); };
   const nah = (ziel, r) => { const a = teilBild(), b = bild(ziel); return Math.hypot(a.x - b.x, a.y - b.y) < r; };
-  // schwer: so wie im Körper, von hier aus gesehen (auf etwa 50 Grad)
-  const gerade = p => !wahl.schwer || kamera.quaternion.clone().multiply(p.netz.quaternion).angleTo(new THREE.Quaternion()) < .9;
   // Vor OrbitControls: Wer das lose Teil anfasst, dreht nicht den Körper
   addEventListener('pointerdown', ev => {
     if (!lauf || lauf.raten || zug || !sel?.netz || ev.target !== renderer.domElement || !ev.isPrimary || ev.button > 0) return;
@@ -489,18 +513,18 @@ export function bauePuzzle(app) {
     if (!strahl.intersectObject(sel.netz, true).length && Math.hypot(s.x - ev.clientX, s.y - ev.clientY) > 40) return;
     ev.stopPropagation();
     zug = { p:sel, id:ev.pointerId, dx:s.x - ev.clientX, dy:s.y - ev.clientY, r:ev.pointerType === 'mouse' ? 28 : 40, x:ev.clientX, y:ev.clientY, bewegt:false };
-    steuerung.enabled = false; if (!wahl.schwer) zeigeSchatten(sel);
+    steuerung.enabled = false; zeigeSchatten(sel);
   }, true);
   addEventListener('pointermove', ev => {
     if (!zug || ev.pointerId !== zug.id) return;
     if (Math.hypot(ev.clientX - zug.x, ev.clientY - zug.y) > 4) zug.bewegt = true;
-    if (zug.bewegt) { zug.p.wo = ndc(ev.clientX + zug.dx, ev.clientY + zug.dy); richte(); app.neu(); }
+    if (zug.bewegt) { zug.p.wo = ndc(ev.clientX + zug.dx, ev.clientY + zug.dy); drehePassend(zug.p, zug.r); app.neu(); }
   });
   const lass = ev => {
     if (!zug || ev.pointerId !== zug.id) return;
     const { p, bewegt, r } = zug; zug = null; steuerung.enabled = true; zeigeSchatten(null); richte(); app.neu();
     if (!bewegt || ev.type !== 'pointerup' || p !== sel) return;
-    if (nah(p.home, r)) return gerade(p) ? setze(p, `✓ ${p.name}`, 320) : app.melde('Richtiger Ort, aber noch verdreht.');
+    if (nah(p.home, r)) return setze(p, `✓ ${p.name}`, 320);
     if (p.s && lauf.teile.some(q => q !== p && q.stamm === p.stamm && q.s && nah(q.home, r))) app.melde('Fast! Das ist die Gegenseite. Links und rechts gelten aus Sicht des Körpers.', 4000);
   };
   addEventListener('pointerup', lass); addEventListener('pointercancel', lass);
@@ -522,20 +546,15 @@ export function bauePuzzle(app) {
   }
 
   // ---------- Knöpfe ----------
+  let tippUhr = 0;
+  addEventListener('pointerdown', ev => { if (ueberspringe && ev.target === renderer.domElement) ueberspringe(); });
   $('#pStart').onclick = beginne;
-  $('#pTipp').onclick = () => { if (!sel) return; const p = sel; zeigeSchatten(p); setTimeout(() => { if (!zug && sel === p) zeigeSchatten(null); }, 1800); };
+  $('#pTipp').onclick = () => { if (!sel) return; const p = sel; zeigeSchatten(p); clearTimeout(tippUhr); tippUhr = setTimeout(() => { if (!zug && sel === p) zeigeSchatten(null); }, 2500); };
   $('#pEin').onclick = () => { if (sel) setze(sel, `Eingesetzt: ${sel.name}`); };
   $('#pWeiter').onclick = () => { if (!sel) return; lauf.teile.push(...lauf.teile.splice(lauf.teile.indexOf(sel), 1)); naechstes(); merke(); };
   $('#pKarte').onclick = karte;
-  $('#pNeu').onclick = () => { halteAn(); for (const p of lauf.teile) { p.da = false; if (p.netz) { p.netz.removeFromParent(); p.netz = null; } } sel = null; if (lauf.raten) for (const p of lauf.teile) stelleHin(p); naechstes(); merke(); };
+  $('#pNeu').onclick = () => { halteAn(); for (const p of lauf.teile) { p.da = false; if (p.netz) { p.netz.removeFromParent(); p.netz = null; } } sel = null; if (lauf.raten) { for (const p of lauf.teile) stelleHin(p); naechstes(); merke(); } else { aktualisiere(); zerlege(() => { naechstes(); merke(); }); } };
   $('#pAnders').onclick = () => { stand.weiter = false; ende(true); app.groesse(); app.blick(); };
-  const drehe = achse => {
-    if (!sel?.netz) return;
-    sel.netz.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().setComponent(achse, 1), Math.PI / 2)); app.neu();
-  };
-  $('#pDrehen').onclick = () => drehe(1);
-  $('#pKippen').onclick = () => drehe(0);
-
   let vorher = null; // Ebenen vor dem Puzzle
   function oeffne() {
     vorher ??= app.EBENEN.map(([id]) => id).filter(id => ebenen[id]?.an);
@@ -547,7 +566,7 @@ export function bauePuzzle(app) {
     if (!vorher) return;
     if (lauf) merke();
     stand.offen = false; sichere();
-    start++; halteAn(); zug = sel = null; steuerung.enabled = true; schatten.clear(); gruppe.clear(); ablage.clear(); app.neu();
+    start++; halteAn(); zug = sel = null; steuerung.enabled = true; zeigeSchatten(null); gruppe.clear(); ablage.clear(); app.neu();
     const hatte = lauf; lauf = null; zu = null; ansicht(false);
     if (hatte) { for (const p of hatte.teile) p.netz = null; app.EBENEN.forEach(([id]) => app.zeige(id, vorher.includes(id))); app.filtereAlle(); Object.values(ebenen).forEach(e => e.mesh && app.deckkraft(e)); }
     if (bleibt) return zeigeWahl();

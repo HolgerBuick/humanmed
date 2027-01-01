@@ -4,6 +4,7 @@ import { DE } from './deutsch.js';
 import { ORTE, boxVon, gehoert, ortFuer } from './orte.js';
 import { LENDE, HALS, schultern } from './gelenke.js';
 import { bauePuzzle } from './puzzle.js';
+import { dicke, DICKE_GLSL, FARBE_GLSL } from './marke.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const $ = s => document.querySelector(s);
@@ -60,6 +61,7 @@ function groesse() {
   renderer.setSize(innerWidth, h, false);
   steuerung.rotateSpeed = .008 * h / (2 * Math.PI); // gleich schnell wie Cube Swap: je Bildpunkt derselbe Winkel
   knotenPx.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(16)) / h;
+  dicke.value = knotenPx.value;
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); puzzle?.richte(); neu();
 }
 addEventListener('resize', () => neuEinpassen()); groesse();
@@ -113,10 +115,10 @@ function material(e, glas = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62, metalness:0, side:THREE.DoubleSide });
   if (e.id === 'lymphe') m.defines.KNOTEN = 1;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uGeist:geist, uGlas:{ value:glas }, uEbene:{ value:e.nr }, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte, uKnoten:knotenPx });
+    Object.assign(s.uniforms, { uStand:{ value:e.stand }, uHerz:puls.herz, uAtem:puls.atem, uMitte:puls.mitte, uWahl:auswahlModus, uGeist:geist, uGlas:{ value:glas }, uEbene:{ value:e.nr }, uMitten:{ value:e.mitten }, uVon:schnitt.von, uBis:schnitt.bis, uAus:schnitt.aus, uZentrum:schnitt.mitte, uKnoten:knotenPx, uDicke:dicke });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float teil; attribute float regung; uniform sampler2D uStand; uniform float uHerz, uAtem; uniform vec3 uMitte;
+        attribute float teil; attribute float regung; uniform sampler2D uStand; uniform float uHerz, uAtem, uDicke; uniform vec3 uMitte;
         uniform sampler2D uMitten; uniform float uAus; uniform vec3 uZentrum; varying vec3 vRuhe;
         varying vec4 vStand; flat varying int vTeil;
         #ifdef KNOTEN
@@ -131,7 +133,9 @@ function material(e, glas = false) {
         if (knoten.w > 0.) transformed = knoten.xyz + (transformed - knoten.xyz) * max(2., uKnoten * distance(cameraPosition, knoten.xyz) / knoten.w);
         else if (knoten.w < 0.) transformed = knoten.xyz + (transformed - knoten.xyz) * max(1., -.4 * uKnoten * distance(cameraPosition, knoten.xyz) / knoten.w);
         #endif
-        vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`);
+        vRuhe = position; transformed += (texelFetch(uMitten, ivec2(vTeil, 0), 0).xyz - uZentrum) * uAus;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (vStand.g > .5) { ${DICKE_GLSL} }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform int uWahl, uEbene, uGeist; uniform bool uGlas; uniform vec3 uVon, uBis; varying vec3 vRuhe; varying vec4 vStand; flat varying int vTeil;`)
@@ -139,7 +143,7 @@ function material(e, glas = false) {
         if (vStand.r > .5 || any(lessThan(vRuhe, uVon)) || any(greaterThan(vRuhe, uBis))) discard;`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (uGlas && uWahl == 1) discard; // beim Antippen zählt das Glas nicht
-        if (vStand.g > .5) { if (uGlas) discard; gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.1, .85, 1.), .7), 1.); }
+        if (vStand.g > .5) { if (uGlas) discard; ${FARBE_GLSL} }
         else if (uGlas) { // Glas: zur Fläche hin fast klar, am Rand dichter, so bleibt die Form erkennbar und das Gewählte liegt sichtbar darin
           float rand = 1. - abs(dot(normal, normalize(vViewPosition)));
           gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.6, .72, .95), .3), opacity * mix(.16, .75, rand * rand));
@@ -342,6 +346,13 @@ document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => {
   selbstGedreht = true;
 });
 
+// Alles außer dem Markierten zu Glas (marke.js)
+function glasAn(an) {
+  geist.value = an ? 1 : 0;
+  for (const x of alleTeile()) for (const g of x.glas ?? []) g.visible = an;
+  neu();
+}
+
 // ---------- Auswahl ----------
 const alleTeile = () => Object.values(ebenen).filter(e => e.teile);
 function setze(e, nr, kanal, wert) { e.stand.image.data[4*nr + kanal] = wert ? 255 : 0; e.stand.needsUpdate = true; neu(); }
@@ -366,8 +377,7 @@ const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 function waehle(e, nr, gruppe = [{ e, nr }], name) {
   if (e) for (const id of ['bewegen','ebenen','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
-  gewaehlt = e ? gruppe : null; geist.value = e ? 1 : 0; vonAussen = false;
-  for (const x of alleTeile()) for (const g of x.glas ?? []) g.visible = !!e;
+  gewaehlt = e ? gruppe : null; vonAussen = false; glasAn(!!e);
   $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#ebenen').hidden;
   if (!e) return imKasten(); // nichts gewählt: der Knopf oben führt zum ganzen Körper
   for (const x of gruppe) setze(x.e, x.nr, 1, true);
@@ -833,7 +843,7 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
 }
 
 // ---------- Puzzle (puzzle.js) ----------
-puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel, vonHinten,
+puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel, vonHinten, glasAn,
   verweise:() => verweise ??= json('verweise.json').catch(f => { verweise = null; throw f; }),
   keys:async paare => { const m = await eintraege(); return [...new Set(paare.map(([id, nr]) => m.get(kennung(ebenen[id], nr))).filter(Boolean))]; } });
 $('#puzzleKnopf').onclick = () => {

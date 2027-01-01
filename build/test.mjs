@@ -377,7 +377,7 @@ await speicher(handy);
 await h.goto(s.url().split('#')[0]); await h.waitForFunction('window.humanmed'); await h.tap('#puzzleKnopf'); await h.tap('#pOnlineKnopf'); await h.getByLabel('Code vom anderen Gerät').fill(code); await h.getByRole('button', { name:'Verbinden', exact:true }).tap(); await h.getByText('Alles ist abgeglichen').waitFor(); await h.locator('dialog.hb-stand .hb-zu').tap();
 await h.waitForFunction(() => document.querySelector('#pStart').textContent.startsWith('Weiterspielen'), null, { timeout:15000 });
 await h.tap('#pStart'); await warte(h); assert.equal(await da(h), 1, 'Stand vom anderen Gerät');
-await erreichbar(h, '#pRaus, #pTipp, #pDrehen, #pWeiter, #pEin, #pKarte, #pAnders');
+await erreichbar(h, '#pRaus, #pTipp, #pWeiter, #pEin, #pKarte, #pAnders');
 assert.equal(await h.locator('.leiste').isVisible(), false);
 assert.ok(await h.evaluate(() => document.querySelector('#puzzle').getBoundingClientRect().height) < 130, 'Fenster beim Spielen zu groß');
 await h.screenshot({ path:'/tmp/puzzle-handy.png' });
@@ -385,9 +385,12 @@ const [von, nach] = await lage(h);
 const cdp = await handy.newCDPSession(h), finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints:type === 'touchEnd' ? [] : [{ x, y }] });
 await finger('touchStart', von.x, von.y); for (let i = 1; i <= 6; i++) await finger('touchMove', von.x + (nach.x - von.x) * i / 6, von.y + (nach.y - von.y) * i / 6); await finger('touchEnd');
 await h.waitForFunction(() => humanmed.puzzle.lauf.teile.filter(p => p.da).length === 2, null, { timeout:10000 }); await h.screenshot({ path:'/tmp/puzzle-finger.png' });
-await h.tap('#pAnders'); await h.tap('#pSchwer'); await h.selectOption('#pOrt', 'fuss'); await h.tap('#pStart'); await warte(h); await h.tap('#pKippen'); await h.screenshot({ path:'/tmp/puzzle-schwer.png' });
+await h.tap('#pAnders'); await h.selectOption('#pOrt', 'fuss'); await h.tap('#pStart');
+// Auftakt: zusammengesetzt, dann fliegen die Teile auseinander, auch viele in wenigen Sekunden
+await h.waitForFunction(() => humanmed.puzzle.lauf?.auftakt); assert.equal(await h.locator('#pEin').isVisible(), false);
+await h.screenshot({ path:'/tmp/puzzle-auftakt.png' }); await warte(h);
 // Live: Was am Handy eingesetzt wird, erscheint am Rechner, ohne Neuladen
-await h.tap('#pAnders'); await h.tap('#pSchwer'); await h.selectOption('#pOrt', 'set:x');
+await h.tap('#pAnders'); await h.selectOption('#pOrt', 'set:x');
 await s.waitForFunction(() => document.querySelector('#pOrt').value === 'set:x', null, { timeout:30000 });   // schon die Wahl kommt herüber
 await s.click('#pStart'); await warte(s);
 const bisher = await da(s); await h.tap('#pStart'); await warte(h); await h.tap('#pEin');

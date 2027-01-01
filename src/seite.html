@@ -26,7 +26,8 @@ button[aria-pressed="true"] { border-color:var(--akzent); background:#17424a; }
 header { position:fixed; top:0; left:0; right:0; display:flex; gap:8px; justify-content:flex-end; align-items:center; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; }
 h1 { margin:0; font-size:18px; letter-spacing:-.01em; } h1 span { color:var(--akzent); }
 .blicke { position:fixed; right:10px; top:calc(62px + env(safe-area-inset-top)); }
-.blicke button { width:60px; padding:0; font-size:12px; }
+.blicke button { width:44px; padding:0; display:flex; align-items:center; justify-content:center; }
+.blicke svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .links { position:fixed; left:10px; top:calc(62px + env(safe-area-inset-top)); display:flex; flex-direction:column; align-items:flex-start; gap:6px; } .links button { border-color:var(--akzent); }
 footer { position:fixed; left:0; right:0; bottom:0; display:flex; flex-direction:column; gap:8px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); pointer-events:none; }
 footer > * { pointer-events:auto; }
@@ -125,10 +126,10 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   <button type="button" class="hb-rund hb-mehr" data-blatt="menue" aria-expanded="false" aria-label="Menü">⋯</button>
 </header>
 <div class="blicke hb-werk hb-senk">
-  <button type="button" data-blick="0,0,1">Vorn</button>
-  <button type="button" data-blick="0,0,-1">Hinten</button>
-  <button type="button" data-blick="1,0,0">Seite</button>
-  <button type="button" id="vollbild" aria-label="Vollbild ohne Knöpfe">Vollbild</button>
+  <button type="button" data-blick="0,0,1" aria-label="Vorn" title="Vorn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6.500"/><path d="M9.500 7h.01M14.500 7h.01M9.500 10.500q2.500 2 5 0"/><path d="M3.500 22.500c0-5 3.800-7 8.500-7s8.500 2 8.500 7"/></svg></button>
+  <button type="button" data-blick="0,0,-1" aria-label="Hinten" title="Hinten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6.500" style="fill:currentColor"/><path d="M3.500 22.500c0-5 3.800-7 8.500-7s8.500 2 8.500 7"/><path d="M12 17.500v.01M12 20v.01M12 22.500v.01"/></svg></button>
+  <button type="button" data-blick="1,0,0" aria-label="Seite" title="Seite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1.500c-4 0-7 2.800-7 6.500L3.500 12l2.500 1v2c0 1.500 1.500 2 4 1.500V22.500M13 1.500c4 0 7 3 7 7 0 3.500-2.500 4.500-2.500 7.500v6.500"/><path d="M9.500 7.500h.01"/></svg></button>
+  <button type="button" id="vollbild" aria-label="Vollbild ohne Knöpfe" title="Vollbild ohne Knöpfe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </div>
 <div class="links"><button type="button" id="zurueck" data-hb-zurueck="#zurueck">← Ganzer Mensch</button><button type="button" id="alles" data-hb-zurueck="#alles" hidden>Alles wieder zeigen</button></div>
 <button type="button" id="vollbildZu" data-hb-zurueck="#vollbildZu" aria-label="Vollbild beenden">✕</button>
@@ -159,7 +160,7 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
   <section class="blatt hb-blatt" id="menue" hidden>
     <div class="hb-kopf"><b class="hb-titel">Human Anatomy</b><button type="button" class="hb-zu" data-blatt="menue" aria-label="Schließen">✕</button></div>
     <hb-menue name="Human Anatomy" adresse="https://holgerbuick.github.io/humanmed/" datei="humanmed.html" datei-zusatz="(15 MB)"></hb-menue>
-    <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen, Doppeltippen öffnet den Körperteil einzeln. „Vollbild“ blendet alle Knöpfe aus, ✕ oben rechts holt sie zurück.</p>
+    <p class="klein">Ziehen dreht den Körper, zwei Finger (oder das Mausrad) vergrößern, zwei Finger ziehen (oder rechte Maustaste) verschiebt. Antippen zeigt den Namen, Doppeltippen öffnet den Körperteil einzeln. Der Vollbild-Knopf (vier Ecken) blendet alle Knöpfe aus, ✕ oben rechts holt sie zurück.</p>
     <p class="klein">Lymphknoten sind in Wirklichkeit nur wenige Millimeter groß. Hier sind sie vergrößert und schimmern durch Knochen und Muskeln. Die Lymphgefäße sind vereinfacht von Hand eingezeichnet: Sie zeigen den Weg der Lymphe, nicht die genaue Lage oder Zahl der Gefäße.</p>
     <p class="klein">Zum Lernen, nicht für Diagnosen oder Behandlung.</p>
     <p class="klein">Puzzle mit dem Körper der Frau: <a href="https://github.com/MervinR07/open-anatomy-3d">open-anatomy-3d</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, aus BodyParts3D, © The Database Center for Life Science (CC BY 4.0), Human Reference Atlas, HuBMAP (CC BY 4.0) und MakeHuman (CC0).</p>
@@ -179,13 +180,13 @@ html[data-theme=light] :is(button[aria-pressed="true"], #kOrt) { background:#cde
       <p class="klein" id="pFrauText">Die Frau gibt es nur in groben Teilen. Organe: Human Reference Atlas. Skelett, Becken, Muskeln, Adern und Nerven sind vom männlichen Körper in die weibliche Form eingepasst und zeigen keine weibliche Anatomie.</p>
       <div id="pNurMann"><label>Bereich <select id="pOrt"></select></label><div class="reihe" id="pFein" role="group" aria-label="Größe der Teile"></div></div>
       <div class="reihe" id="pEbenen" role="group" aria-label="Ebenen"></div>
-      <div class="reihe"><button type="button" id="pSchwer" aria-pressed="false">Schwer: verdreht, ohne Schatten</button><button type="button" id="pStart">Puzzle starten</button></div>
+      <div class="reihe"><button type="button" id="pStart">Puzzle starten</button></div>
       <div id="pOnline"><button type="button" id="pOnlineKnopf">Auf allen Geräten speichern</button></div>
     </div>
     <div id="pSpiel" hidden>
       <div class="pZeile"><div><b id="pName"></b><small id="pLatein"></small></div><span id="pStand"></span><button type="button" class="hb-zu" id="pRaus" aria-label="Puzzle beenden">✕</button></div>
       <div id="pAntworten" role="group" aria-label="Was ist das?" hidden></div>
-      <div class="pKnoepfe hb-werk"><button type="button" id="pTipp">Tipp</button><button type="button" id="pDrehen">Drehen</button><button type="button" id="pKippen">Kippen</button><button type="button" id="pWeiter">Später</button><button type="button" id="pEin">Lösen</button><button type="button" id="pKarte">+ Karte</button><button type="button" id="pNeu">Von vorn</button><button type="button" id="pAnders">Auswahl</button></div>
+      <div class="pKnoepfe hb-werk"><button type="button" id="pTipp">Tipp</button><button type="button" id="pWeiter">Später</button><button type="button" id="pEin">Lösen</button><button type="button" id="pKarte">+ Karte</button><button type="button" id="pNeu">Von vorn</button><button type="button" id="pAnders">Auswahl</button></div>
     </div>
   </section>
   <div class="leiste hb-werk"><button type="button" data-blatt="orte" aria-expanded="false"><b><hb-z n="suchen"></hb-z></b> Körperteile</button><button type="button" data-blatt="ebenen" aria-expanded="false"><b><hb-z n="ebenen"></hb-z></b> Ebenen</button><button type="button" data-blatt="bewegen" aria-expanded="false"><b><hb-z n="gehen"></hb-z></b> Bewegen</button><button type="button" id="puzzleKnopf">Puzzle</button></div>
