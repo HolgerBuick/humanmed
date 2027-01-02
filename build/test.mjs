@@ -204,7 +204,7 @@ await s.goto(url); await s.reload(); await bereit(); assert.equal(await s.locato
 };
 teile.Eingebettet = async ({ s }) => {
 // Klein in einer anderen Seite (Konsole): das Teil ist zu sehen statt der Knöpfe; größer gezogen ist alles da
-await s.setContent(`<body style="margin:0"><script>post = []; weg = []; dreh = []; onmessage = ev => ev.data.method === 'offline' ? weg.push(ev.data.params) : ev.data.method === 'gedreht' ? dreh.push(ev.data.params.blick) : post.push([ev.data.method, ev.data.params.id].join(' ').trim())</script><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
+await s.setContent(`<body style="margin:0"><script>post = []; weg = []; onmessage = ev => ev.data.method === 'offline' ? weg.push(ev.data.params) : post.push([ev.data.method, ev.data.params.id].join(' ').trim())</script><iframe style="border:0;width:390px;height:290px" src="${url}#s=skeletal-system/femur"></iframe>`);
 const f = await (await s.waitForSelector('iframe')).contentFrame();
 await f.waitForFunction(() => window.humanmed?.gewaehlt);
 // Mitte des gewählten Teils, und was dort obenauf liegt
@@ -218,19 +218,8 @@ for (const knopf of [null, 'Hinten', 'Vorn']) {
   assert.equal((await mitte()).da, 'buehne', 'verdeckt');
 }
 assert.equal(await f.locator('#kName').innerText(), 'Oberschenkelknochen');
-// Gemeinsam drehen: Der eigene Blick wird gemeldet, ein fremder übernommen und nicht zurückgemeldet
-await s.waitForFunction(() => dreh.at(-1)?.[2] > .9, null, { timeout:5000 }); // Vorn wird gemeldet, mit dem nächsten Bild
-const drehe = blick => s.evaluate(b => document.querySelector('iframe').contentWindow.postMessage({ jsonrpc:'2.0', method:'drehe', params:{ blick:b } }, '*'), blick);
-const richtung = () => f.evaluate(() => humanmed.steuerung.object.position.clone().sub(humanmed.steuerung.target).normalize().toArray());
-const vorher = await s.evaluate(() => dreh.length); await drehe([1, 0, 0]); await s.waitForTimeout(600);
-assert.ok((await richtung())[0] > .99, 'drehe'); assert.equal(await s.evaluate(() => dreh.length), vorher, 'kein Echo');
-await drehe([0, 0, 1]); await s.waitForTimeout(400);
-// Während hier gezogen wird, schwingt die andere App vielleicht noch nach: Der Finger hat Vorrang und wird weiter gemeldet
-await s.mouse.move(100, 120); await s.mouse.down(); await s.mouse.move(160, 120, { steps:4 }); await s.waitForTimeout(900);
-const gemeldet = await s.evaluate(() => dreh.length); await drehe([0, 0, 1]); await s.waitForTimeout(400);
-assert.ok((await richtung())[2] < .99, 'gehalten'); await s.mouse.move(220, 120, { steps:4 }); await s.waitForTimeout(400); assert.ok(await s.evaluate(() => dreh.length) > gemeldet, 'wird gemeldet');
-await s.mouse.up(); await s.waitForTimeout(1500); await drehe([0, 0, 1]); await s.waitForTimeout(400); assert.ok((await richtung())[2] > .99, 'nach dem Loslassen gilt wieder der fremde Blick');
 // Strg + Ziehen dreht (statt zu schieben)
+const richtung = () => f.evaluate(() => humanmed.steuerung.object.position.clone().sub(humanmed.steuerung.target).normalize().toArray());
 const ziel = await f.evaluate(() => humanmed.steuerung.target.toArray()), alt = await richtung();
 await s.keyboard.down('Control'); await s.mouse.move(100, 120); await s.mouse.down(); await s.mouse.move(180, 140, { steps:6 }); await s.mouse.up(); await s.keyboard.up('Control'); await s.waitForTimeout(900);
 assert.ok(Math.abs((await richtung())[0] - alt[0]) > .1, 'Strg dreht'); assert.deepEqual((await f.evaluate(() => humanmed.steuerung.target.toArray())).map(Math.round), ziel.map(Math.round), 'Strg schiebt nicht');

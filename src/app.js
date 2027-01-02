@@ -144,9 +144,9 @@ function material(e, glas = false) {
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (uGlas && uWahl == 1) discard; // beim Antippen zählt das Glas nicht
         if (vStand.g > .5) { if (uGlas) discard; ${FARBE_GLSL} }
-        else if (uGlas) { // Glas: zur Fläche hin fast klar, am Rand dichter, so bleibt die Form erkennbar und das Gewählte liegt sichtbar darin
+        else if (uGlas) { // Glas: halb durchsichtig, am Rand dichter: der Rest bleibt gut erkennbar, das Gewählte scheint durch
           float rand = 1. - abs(dot(normal, normalize(vViewPosition)));
-          gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.6, .72, .95), .3), opacity * mix(.16, .75, rand * rand));
+          gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.6, .72, .95), .18), opacity * mix(.4, .85, rand * rand));
         }
         else if (uGeist == 1 && uWahl == 0) discard; // den Rest zeichnet das Glas
         if (uWahl == 1) gl_FragColor = vec4(float(vTeil % 256) / 255., float(vTeil / 256) / 255., float(uEbene + 1) / 255., 1.);`);
@@ -343,7 +343,6 @@ $('#deckregler').oninput = ev => {
 document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => {
   const r = b.dataset.blick.split(',').map(Number);
   if (kleinDrin() && gewaehlt) rahme(r); else blick(r);
-  selbstGedreht = true;
 });
 
 // Alles außer dem Markierten zu Glas (marke.js)
@@ -440,7 +439,6 @@ addEventListener('pointerdown', ev => {
   finger = 0; steuerung._pointers.length = 0; steuerung._pointerPositions = {};
   // Strg (am Mac ⌘) + Ziehen dreht, wie in Google Maps. OrbitControls kehrt bei gedrückter Taste Schieben in Drehen um.
   steuerung.mouseButtons.LEFT = ev.ctrlKey || ev.metaKey ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-  if (ev.target === renderer.domElement) selbstGedreht = true;
 }, true);
 renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = finger === 1 ? [ev.clientX, ev.clientY, ev.timeStamp] : null; });
 addEventListener('pointercancel', () => { finger = 0; start = null; });
@@ -452,7 +450,7 @@ addEventListener('pointerup', ev => {
     const o = t && letzter && zeit - letzter.zeit < 400 && Math.hypot(ev.clientX - letzter.x, ev.clientY - letzter.y) < 25 && ortFuer(t.e.id, t.e.teile[t.nr], ort?.def.id);
     letzter = { zeit, x:ev.clientX, y:ev.clientY };
     if (o) oeffne(o.ort, o.s); else if (t || !DRIN) { // in der Konsole gilt das Gewählte für alle Apps: ein Tipp daneben nimmt es nicht weg
-      waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); gesendet = ''; } } // nicht in die Mitte rücken: Man hat es ja vor sich; das tun nur die anderen Apps
+      waehle(t?.e, t?.nr); if (t) { sagWeiter(t.e, t.nr); } } // nicht in die Mitte rücken: Man hat es ja vor sich; das tun nur die anderen Apps
   }
   start = null;
 });
@@ -664,7 +662,6 @@ let bildZeit = 0;
 renderer.setAnimationLoop(zeit => {
   steuerung.dampingFactor = 1 - Math.pow(.75, Math.min(100, zeit - bildZeit) / 16.7); bildZeit = zeit;
   steuerung.update();
-  sagDrehung();
   spiele(zeit);
   if (leben) {
     const schlag = (zeit / 850) % 1;
@@ -678,25 +675,7 @@ renderer.setAnimationLoop(zeit => {
   renderer.render(szene, kamera);
 });
 
-// ---------- Drehen: Tasten, gemeinsam mit anderen Apps ----------
-// Blick = Richtung vom Ziel zur Kamera, in Körper-Koordinaten (x links, y oben, z vorn). Cube Swap rechnet genauso.
-let selbstGedreht = false, gesendet = '', verbunden = null;
-const blickRichtung = () => kamera.position.clone().sub(steuerung.target).normalize().toArray().map(x => +x.toFixed(4));
-function sagDrehung() {
-  if (!DRIN || !selbstGedreht) return;
-  const b = blickRichtung(), k = b.join();
-  if (k !== gesendet) { gesendet = k; verbunden = b; anSeite('gedreht', { blick:b }); }
-}
-addEventListener('message', ev => {
-  if (!DRIN || ev.source !== parent || ev.data?.method !== 'drehe') return;
-  const b = ev.data.params?.blick;
-  verbunden = Array.isArray(b) && b.length === 3 && b.every(Number.isFinite) ? b : null;
-  if (!verbunden || finger) return; // Hier liegt gerade ein Finger: Er hat Vorrang vor der anderen App, die vielleicht noch nachschwingt
-  selbstGedreht = false; steuerung._sphericalDelta.set(0, 0, 0);
-  const d = kamera.position.distanceTo(steuerung.target);
-  kamera.position.set(...verbunden).normalize().multiplyScalar(d).add(steuerung.target);
-  steuerung.update(); gesendet = blickRichtung().join(); neu();
-});
+// ---------- Drehen mit den Tasten ----------
 // Pfeiltasten drehen, + und - zoomen, wie in Cube Swap
 addEventListener('keydown', ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) || ev.target.closest?.('dialog, .hb-blatt')) return;
@@ -704,7 +683,7 @@ addEventListener('keydown', ev => {
   if (!pfeil && !zoom) return;
   ev.preventDefault();
   const s = new THREE.Spherical().setFromVector3(kamera.position.clone().sub(steuerung.target));
-  if (pfeil) { s.theta -= pfeil[0] * .09; s.phi -= pfeil[1] * .09; s.makeSafe(); selbstGedreht = true; }
+  if (pfeil) { s.theta -= pfeil[0] * .09; s.phi -= pfeil[1] * .09; s.makeSafe(); }
   else s.radius = Math.min(steuerung.maxDistance, Math.max(steuerung.minDistance, s.radius * zoom));
   kamera.position.setFromSpherical(s).add(steuerung.target); steuerung.update(); neu();
 });
@@ -718,7 +697,7 @@ async function vonLink(ev) {
     const n = ++sprung; if (!ev) return;
     puzzle.ende(); waehle(null); verlasse(); modus(null); schliesseBlaetter(); groesse(); weg.clear(); nur = null; filtereAlle();
     await Promise.all(EBENEN.map(([id]) => zeige(id, id === 'skelett')));
-    return n === sprung ? blick(verbunden ?? undefined) : undefined;
+    return n === sprung ? blick() : undefined;
   }
   let key = roh; try { key = decodeURIComponent(roh); } catch {}
   return zeigeEintrag(key);
@@ -741,8 +720,7 @@ async function zeigeEintrag(key) {
   if (!teile.length) return; // nicht geladen, zeige() hat es gemeldet
   weg.clear(); nur = null; filtereAlle();
   waehle(teile[0].e, teile[0].nr, teile, name); imKasten(key); vonAussen = true;
-  selbstGedreht = false; rahme(verbunden ?? [.15, 0, vonHinten(teile) ? -1 : 1]); // gemeinsam gedreht: derselbe Blick wie drüben
-  if (!verbunden) { selbstGedreht = true; gesendet = ''; } // noch keiner: Dieser gilt dann auch für die anderen
+  rahme([.15, 0, vonHinten(teile) ? -1 : 1]);
 }
 // Eine Krankheit mit Gangbild: Das Skelett geht es vor; die Liste unter „Bewegen“ steht dabei offen
 async function zeigeGang(n, id) {
@@ -864,5 +842,5 @@ $('#laden').hidden = true;
 // Mitten im Spiel geschlossen: Auf dem Startbild (menue.js) heißt „Weitermachen“ dann dort weiter
 if (puzzle.offen && window.hbStart?.offen) window.hbStart.mehr({ weiter: () => $('#puzzleKnopf').click(), neu: () => puzzle.ende() });
 else if (puzzle.offen && !location.hash) $('#puzzleKnopf').click();
-anSeite('bereit', { dreht:true });
+anSeite('bereit', { koerper:true });
 window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, get grob() { return grob; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
