@@ -703,6 +703,11 @@ async function vonLink(ev) {
   return zeigeEintrag(key);
 }
 async function zeigeEintrag(key) {
+  if (puzzle.spielt) {
+    const liste = await (verweise ??= json('verweise.json')).catch(() => null);
+    const wo = liste && Object.hasOwn(liste, key) && liste[key][1];
+    if (wo && puzzle.vonAussen(new Set(Object.entries(wo).flatMap(([id, nrn]) => nrn.map(n => id + n))))) return;
+  }
   puzzle.ende();
   const n = ++sprung; let liste; try { liste = await (verweise ??= json('verweise.json')); }
   catch (f) { console.error(f); verweise = null; return melde('Konnte nicht laden. Besteht eine Verbindung?', 5000); }
@@ -825,7 +830,9 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
 }
 
 // ---------- Puzzle (puzzle.js) ----------
-puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel, vonHinten, glasAn,
+puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel, vonHinten, glasAn, treffer,
+  // Im Puzzle Angetipptes an die anderen Apps: eine Kennung oder Teile [Ebene, Nummer]
+  sage:async was => { if (!DRIN) return; const m = await eintraege(); const key = typeof was[0] === 'string' ? was[0] : was.map(([id, nr]) => ebenen[id] && m.get(kennung(ebenen[id], nr))).find(Boolean); if (key) sagKey(key); },
   verweise:() => verweise ??= json('verweise.json').catch(f => { verweise = null; throw f; }),
   keys:async paare => { const m = await eintraege(); return [...new Set(paare.map(([id, nr]) => m.get(kennung(ebenen[id], nr))).filter(Boolean))]; } });
 $('#puzzleKnopf').onclick = () => {

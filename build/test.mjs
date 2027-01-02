@@ -360,7 +360,10 @@ await spiele(); assert.equal(await da(s), 1, 'Stand der Lernliste');
 const name = await s.locator('#pName').innerText();
 await s.reload(); await warte(s);
 assert.equal(await s.locator('#pName').innerText(), name, 'Nach dem Neuladen'); assert.equal(await da(s), 1);
-await s.evaluate(() => { location.hash = '#s=skeletal-system/femur'; }); await s.waitForFunction(() => !humanmed.puzzle.spielt);
+// Von außen Gewähltes, das zum Spiel gehört, beendet es nicht, sondern wird genommen
+await s.evaluate(() => { location.hash = '#s=skeletal-system/femur'; }); await s.waitForTimeout(800);
+assert.ok(await s.evaluate(() => humanmed.puzzle.spielt), 'Teil des Spiels: Das Puzzle bleibt');
+await s.evaluate(() => { location.hash = '#s=skeletal-system/sternum'; }); await s.waitForFunction(() => !humanmed.puzzle.spielt);
 await s.click('#puzzleKnopf'); await warte(s); assert.equal(await da(s), 1, 'Nach anderer Ansicht');
 // Online mit einem Code; ein zweites Gerät bekommt den Stand
 await s.click('#pAnders'); await s.click('#pOnlineKnopf'); await s.getByRole('button', { name:'Neuen Code erstellen' }).click();

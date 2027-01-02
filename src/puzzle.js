@@ -458,6 +458,7 @@ export function bauePuzzle(app) {
     const b = ev.target.closest('button'); if (!b || !sel || lauf.antwort) return;
     const p = sel; lauf.antwort = lauf.optionen[+b.dataset.antwort];
     zeigeSchatten(p, lauf.antwort === p ? RICHTIG : FALSCH);
+    app.sage(p.key ? [p.key] : p.nrn);
     if (lauf.antwort === p) { p.da = true; merke(); weiterUhr = setTimeout(() => { if (sel === p) naechstes(); }, 1400); }
     aktualisiere();
   };
@@ -505,6 +506,20 @@ export function bauePuzzle(app) {
   const bild = v => { const r = renderer.domElement.getBoundingClientRect(), q = v.clone().project(kamera); return { x:(q.x + 1) / 2 * r.width + r.left, y:(1 - q.y) / 2 * r.height + r.top }; };
   const teilBild = () => { richte(); return bild(ablage.getWorldPosition(new THREE.Vector3())); };
   const nah = (ziel, r) => { const a = teilBild(), b = bild(ziel); return Math.hypot(a.x - b.x, a.y - b.y) < r; };
+  // ---------- Mit den anderen Apps ----------
+  // Was man hier antippt, zeigen die anderen Apps; beim Erkennen erst, wenn geantwortet ist (sonst stünde die Lösung daneben)
+  const sage = p => { if (p && (!lauf.raten || p.da)) app.sage(p.key ? [p.key] : p.nrn); };
+  // Von außen gewählt (Kennungen der Teile im Körper): Gehört es zum Spiel, wird es genommen bzw. gezeigt; das Spiel bleibt
+  function vonAussen(gesucht) {
+    if (!lauf || lauf.auftakt) return false;
+    const passt = lauf.teile.filter(p => p.nrn?.some(([e, n]) => gesucht.has(e + n)));
+    if (!passt.length) return false;
+    const p = passt.find(q => !q.da);
+    if (p && !lauf.raten) { if (p !== sel) { hole(p); merke(); } app.melde(p.name); }
+    else if (!lauf.raten) { zeigeSchatten(passt[0]); clearTimeout(tippUhr); tippUhr = setTimeout(() => { if (!zug) zeigeSchatten(null); }, 2500); app.melde(`✓ ${passt[0].name}`); }
+    return true;
+  }
+
   // Vor OrbitControls: Wer das lose Teil anfasst, dreht nicht den Körper
   addEventListener('pointerdown', ev => {
     if (!lauf || lauf.raten || zug || !sel?.netz || ev.target !== renderer.domElement || !ev.isPrimary || ev.button > 0) return;
@@ -523,6 +538,7 @@ export function bauePuzzle(app) {
   const lass = ev => {
     if (!zug || ev.pointerId !== zug.id) return;
     const { p, bewegt, r } = zug; zug = null; steuerung.enabled = true; zeigeSchatten(null); richte(); app.neu();
+    if (!bewegt && ev.type === 'pointerup') sage(p);
     if (!bewegt || ev.type !== 'pointerup' || p !== sel) return;
     if (nah(p.home, r)) return setze(p, `✓ ${p.name}`, 320);
     if (p.s && lauf.teile.some(q => q !== p && q.stamm === p.stamm && q.s && nah(q.home, r))) app.melde('Fast! Das ist die Gegenseite. Links und rechts gelten aus Sicht des Körpers.', 4000);
@@ -548,6 +564,15 @@ export function bauePuzzle(app) {
   // ---------- Knöpfe ----------
   let tippUhr = 0;
   addEventListener('pointerdown', ev => { if (ueberspringe && ev.target === renderer.domElement) ueberspringe(); });
+  // Ein Tipp auf ein Teil, das schon am Platz ist, nennt es
+  let tip = null;
+  addEventListener('pointerdown', ev => { tip = lauf && !zug && ev.isPrimary && ev.target === renderer.domElement ? [ev.clientX, ev.clientY] : null; });
+  addEventListener('pointerup', ev => {
+    const t = tip; tip = null;
+    if (!t || !lauf || lauf.auftakt || lauf.raten || Math.hypot(ev.clientX - t[0], ev.clientY - t[1]) >= (ev.pointerType === 'touch' ? 14 : 8)) return;
+    const h = app.treffer(ev.clientX, ev.clientY), p = h && lauf.teile.find(q => q.da && q.nrn?.some(([e, n]) => e === h.e.id && n === h.nr));
+    if (p) { app.melde(p.name); sage(p); }
+  });
   $('#pStart').onclick = beginne;
   $('#pTipp').onclick = () => { if (!sel) return; const p = sel; zeigeSchatten(p); clearTimeout(tippUhr); tippUhr = setTimeout(() => { if (!zug && sel === p) zeigeSchatten(null); }, 2500); };
   $('#pEin').onclick = () => { if (sel) setze(sel, `Eingesetzt: ${sel.name}`); };
@@ -575,7 +600,7 @@ export function bauePuzzle(app) {
   // ✕: ganz hinaus; der Puzzle-Knopf zeigt danach wieder die Auswahl
   $('#pZu').onclick = $('#pRaus').onclick = () => { const hatte = lauf; stand.weiter = false; ende(); sichere(); app.groesse(); if (hatte) app.blick(); };
 
-  return { oeffne, ende, richte, get offen() { return stand.offen; }, get teil() { return sel; }, teilBild, get spielt() { return !!lauf; }, get rahmen() { return lauf?.rahmen; },
+  return { oeffne, ende, richte, get offen() { return stand.offen; }, get teil() { return sel; }, teilBild, get spielt() { return !!lauf; }, vonAussen, get rahmen() { return lauf?.rahmen; },
     zeigt:(id, nr) => !lauf || zu.has(id + nr), deck:id => lauf ? (id === 'haut' ? 12 : 100) : undefined,
     get lauf() { return lauf; }, bild };
 }
