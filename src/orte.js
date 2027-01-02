@@ -108,7 +108,7 @@ export function ortFuer(id, t, ausser) {
   const c = (t.box.min.x + t.box.max.x) / 2, s = c < 0 ? -1 : 1, groesse = o => o.box[1].reduce((p, x, i) => p * (x - o.box[0][i]), 1);
   const passt = ORTE.filter(o => {
     const [a, b] = boxVon(o, o.seitig ? s : 1), u = t.box.min.toArray(), h = t.box.max.toArray();
-    return u.every((x, i) => x > a[i] - .5) && h.every((x, i) => x < b[i] + .5) && (!(o.streng || o.box[1][1] - o.box[0][1] < 14 && o.id !== 'fuss') || o.szenen.some(z => gehoert(o, s, z, id, t) && z.teile[id] !== true));
+    return u.every((x, i) => x > a[i] - .5) && h.every((x, i) => x < b[i] + .5) && (!(o.streng || o.box[1][1] - o.box[0][1] < 14 && o.id !== 'fuss') || o.szenen.some(z => gehoert(o, s, z, id, t) && (z.teile[id] !== true || id === 'hirn')));
   }).sort((x, y) => groesse(x) - groesse(y));
   const o = passt[0] ?? ORTE.find(x => x.gelenke?.includes(t.gelenk));
   return o && o.id !== ausser ? { ort:o, s:o.seitig ? s : 1 } : null;
