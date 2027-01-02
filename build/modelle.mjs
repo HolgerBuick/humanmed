@@ -95,7 +95,7 @@ const alle = {};
 if (!process.argv[3]) {
   const namen = {};
   await Promise.all(SYSTEME.map(s => new Promise((ja, nein) => fork(process.argv[1], [QUELLE, s.id]).on('message', m => { namen[s.id] = m; }).on('exit', c => c ? nein(Error(s.id)) : ja()))));
-  fs.writeFileSync('modelle/namen.json', JSON.stringify(Object.fromEntries(SYSTEME.map(s => [s.id, namen[s.id]]))));
+  fs.writeFileSync('modelle/namen.json', JSON.stringify({ ...JSON.parse(fs.readFileSync('modelle/namen.json')), ...Object.fromEntries(SYSTEME.map(s => [s.id, namen[s.id]])) })); // „hirn“ (build/hirnatlas.mjs) bleibt
   process.exit();
 }
 const NUR = SYSTEME.find(s => s.id === process.argv[3]);

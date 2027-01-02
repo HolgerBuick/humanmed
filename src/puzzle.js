@@ -146,7 +146,7 @@ export function bauePuzzle(app) {
   async function kartenTeile() {
     const [art, id] = wahl.ort.split(':'), verweise = await app.verweise();
     const keys = art === 'set' ? setVon(id)?.ids ?? [] : Object.keys(verweise).filter(k => k.startsWith(id + '/'));
-    const eintrag = k => ({ key:k, name:verweise[k][0], paare:Object.entries(verweise[k][1]).flatMap(([e, nrn]) => e === 'haut' ? [] : nrn.map(n => [e, n])) });
+    const eintrag = k => ({ key:k, name:verweise[k][0], paare:Object.entries(verweise[k][1]).flatMap(([e, nrn]) => e === 'haut' || e === 'hirn' ? [] : nrn.map(n => [e, n])) });
     let l = keys.filter(k => verweise[k]).map(eintrag).filter(x => x.paare.length);
     const namen = l.map(x => new Set(x.paare.map(([e, n]) => e + n)));
     // In einem ganzen Buch zählt das Einzelne, nicht der Oberbegriff, der es enthält

@@ -18,6 +18,8 @@
 - Krankheits-Gänge: Hier steht nur, **wie** sich der Körper bewegt (`build/bewegungen.json`, `build/gangbilder.mjs`). **Was** es ist (Name, Merkmale, „kommt vor bei“, Herkunft, zugehörige Einträge) steht im Regal, `colab-knowledge-graph/buecher/moves/moves.txt` und `quellen/<buch>/moves.txt`; `npm run verweise` holt es nach `modelle/gaenge.json`.
 - `build/filme.mjs [Kennung …]`: dreht daraus die Filme fürs Regal (`buecher/moves/<Kennung>.webm`, für Lernen und Bibliothek). Nach jeder Änderung an einer solchen Bewegung, danach dort `python3 buecher/bauen.py`. Die Tagesprüfung der Konsole merkt veraltete Filme (`stand.json`).
 - `build/modelle.mjs`: erzeugt `modelle/` aus den FBX-Dateien von Z-Anatomy, inklusive Gelenkzuordnung.
+- `build/hirnatlas.mjs`: Kerne aus dem freien Hirnatlas (CC BY 4.0) als Ebene `hirn` (`modelle/hirn.bin`), auf das Gehirn von Z-Anatomy eingepasst.
+- `src/bahnen.js`: Ansicht „Gehirn“, Wege der Gehirnkarte aus Pathways als Linien (`modelle/bahnen.json`, erzeugt mit `npm run verweise`, braucht `../pathways`).
 - `build/lymphbahnen.mjs`: von Hand gesetzte, vereinfachte Lymphgefäße (nicht aus der Vorlage); nur diese Ebene neu: `node build/modelle.mjs ../quellen/za/Resources/Models/FBX lymphe`.
 - `build/verweise.mjs`: erzeugt `modelle/verweise.json` für Links von außen (`#s=paket/kennung`) und den Rückweg beim Antippen (`sagWeiter` in `src/app.js`), beides genutzt von der Konsole.
 - `npm test`: Rauchtest im Browser, Teile laufen gleichzeitig; einzeln: `npm test -- Links`.

@@ -18,6 +18,13 @@ In Z-Anatomy enthalten:
 
 Wegen der Teile mit „NC“ dürfen die Modelle so nicht kommerziell genutzt werden.
 
+# Hirnkerne
+
+`modelle/hirn.bin` ist **CC BY 4.0**: 3D Reference Organ „Allen Brain“ (male, v1.4) der
+[Human Reference Atlas](https://humanatlas.io/) (HuBMAP), abgeleitet vom Allen Human Reference Atlas des Allen Institute.
+Bearbeitet (`build/hirnatlas.mjs`): ausgewählte Kerne, auf das vorhandene Gehirn eingepasst (im Mittel rund 6 mm Abweichung)
+und vereinfacht.
+
 # Körper der Frau (Puzzle)
 
 Beim Anzeigen werden Blase, Gebärmutter, Eileiter, Eierstöcke und Scheide zueinander verschoben (`richteBecken` in `src/puzzle.js`).

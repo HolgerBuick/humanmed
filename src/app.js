@@ -6,11 +6,12 @@ import { LENDE, HALS, schultern } from './gelenke.js';
 import { bauePuzzle } from './puzzle.js';
 import { dicke, DICKE_GLSL, FARBE_GLSL } from './marke.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { baueBahnen } from './bahnen.js';
 
 const $ = s => document.querySelector(s);
 const EBENEN = [
   ['skelett','Skelett','#e8dcc0'], ['muskeln','Muskeln','#b5443c'], ['kreislauf','Kreislauf','#d0342c'], ['nerven','Nerven','#e9c23c'],
-  ['organe','Organe','#8e3b4a'], ['lymphe','Lymphe','#5fae62'], ['baender','Bänder','#d8d0b8'], ['haut','Haut','#d8a687']];
+  ['organe','Organe','#8e3b4a'], ['lymphe','Lymphe','#5fae62'], ['baender','Bänder','#d8d0b8'], ['haut','Haut','#d8a687'], ['hirn','Hirnkerne','#b48ae0']];
 const EINGEBETTET = window.HUMANMED_DATEN;
 
 // ---------- Laden ----------
@@ -44,7 +45,7 @@ kamera.add(licht); szene.add(kamera);
 
 let schmutzig = true, lauf = null, ort = null; // lauf: die gespielte Bewegung, ort: die offene Einzelansicht
 const neu = () => { schmutzig = true; };
-let puzzle = null;
+let puzzle = null, bahnen = null;
 steuerung.addEventListener('change', () => { dreht = performance.now() + 200; neu(); });
 // Auf breiten Bildschirmen stehen offene Felder links neben dem Körper (gleiche Bedingung wie in seite.html).
 const breit = matchMedia('(min-width:901px), (max-height:500px) and (min-width:600px)');
@@ -99,6 +100,11 @@ const farben = G.farben.map(f => new THREE.Color(f));
 // Teile, die in der Vorlage nur die Farbe ihrer Ebene haben
 const TEILFARBEN = [[/^iris$/i, '#4a7f96'], [/^retina$/i, '#d9805f'], [/^cornea$|^lens$|vitreous|anterior chamber/i, '#bfe0ec'], [/eyeball|sclera|zonular/i, '#f3efe6'],
   [/^cochlea$|^vestibule$/i, '#c9a7e0'], [/tympanic membrane/i, '#e8b9a6'], [/lacrimal gland/i, '#e3a27a']].map(([r, f]) => [r, new THREE.Color(f)]);
+
+// Die Hirnkerne in eigenen Farben, damit man Nachbarn unterscheidet
+const KERNFARBEN = [[/pallidus externus/i, '#6fb3d9'], [/pallidus internus/i, '#3f7fc4'], [/subthalamic/i, '#e59a4a'], [/nigra/i, '#6b5560'], [/accumbens/i, '#d96f8c'],
+  [/basal forebrain/i, '#7fbf7a'], [/anterior thalamic/i, '#d9c36a'], [/mediodorsal/i, '#c98e55'], [/intralaminar/i, '#b0553f'], [/ventral anterior/i, '#9c86d4'], [/ventral lateral/i, '#7a6cc0'],
+  [/posterolateral/i, '#55a8a0'], [/posteromedial/i, '#7cc7b0'], [/pulvinar/i, '#c9a0c0'], [/incerta/i, '#a8a8a8'], [/claustrum/i, '#d8c9a0'], [/cerebellar/i, '#d98d6a']].map(([r, f]) => [r, new THREE.Color(f)]);
 
 // ---------- Ebenen ----------
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };
@@ -192,7 +198,7 @@ async function lade(id) {
     const mitte = puls.mitte.value;
     let v = 0;
     e.teile = kopf.teile.map((t, nr) => {
-      const box = new THREE.Box3(), p = new THREE.Vector3(), eigen = id === 'nerven' ? TEILFARBEN.find(([r]) => r.test(t.en))?.[1] : id === 'lymphe' && (t.schema ? BAHNFARBE : istKnoten(t) && KNOTENFARBE);
+      const box = new THREE.Box3(), p = new THREE.Vector3(), eigen = id === 'hirn' ? KERNFARBEN.find(([r]) => r.test(t.en))?.[1] : id === 'nerven' ? TEILFARBEN.find(([r]) => r.test(t.en))?.[1] : id === 'lymphe' && (t.schema ? BAHNFARBE : istKnoten(t) && KNOTENFARBE);
       for (let k = 0; k < t.v; k++, v++) {
         teil[v] = nr; box.expandByPoint(p.fromArray(pos, 3*v));
         (eigen || farben[col[v]]).toArray(farbe, 3*v);
@@ -363,7 +369,7 @@ const kennung = (e, nr) => e.id + nr;
 function filtere(e) {
   for (const t of e.teile) {
     const k = kennung(e, t.nr);
-    e.stand.image.data[4*t.nr] = weg.has(k) || (nur && !nur.has(k)) || (puzzle && !puzzle.zeigt(e.id, t.nr)) || (ort && !gehoert(ort.def, ort.s, ort.szene, e.id, t)) ? 255 : 0;
+    e.stand.image.data[4*t.nr] = weg.has(k) || (nur && !nur.has(k)) || (puzzle && !puzzle.zeigt(e.id, t.nr)) || (ort && !gehoert(ort.def, ort.s, ort.szene, e.id, t) && !bahnen?.zeigt(k)) ? 255 : 0;
   }
   e.stand.needsUpdate = true; neu();
 }
@@ -378,7 +384,7 @@ const seite = t => t.s === 'l' ? 'links' : t.s === 'r' ? 'rechts' : '';
 function waehle(e, nr, gruppe = [{ e, nr }], name) {
   if (e) for (const id of ['bewegen','ebenen','orte']) if (!$('#' + id).hidden) $(`[data-blatt="${id}"]`).click();
   for (const x of gewaehlt ?? []) setze(x.e, x.nr, 1, false);
-  gewaehlt = e ? gruppe : null; vonAussen = false; glasAn(!!e);
+  gewaehlt = e ? gruppe : null; vonAussen = false; bahnen?.markiere(!e); glasAn(!!e || !!bahnen?.an);
   $('#karte').hidden = !e; $('#ort').hidden = !ort || !!e || !$('#ebenen').hidden;
   if (!e) return imKasten(); // nichts gewählt: der Knopf oben führt zum ganzen Körper
   for (const x of gruppe) setze(x.e, x.nr, 1, true);
@@ -420,7 +426,7 @@ function treffer(x, y) {
   const fest = e => e.id !== 'haut' && deckVon(e.id) >= 40, hatFeste = sichtbar.some(fest);
   const vorher = sichtbar.map(e => [e.mesh.material.transparent, e.mesh.material.depthWrite, e.mesh.visible]);
   sichtbar.forEach(e => { const m = e.mesh.material; if (hatFeste && !fest(e)) e.mesh.visible = false; m.transparent = false; m.depthWrite = true; });
-  auswahlModus.value = 1;
+  auswahlModus.value = 1; bahnen?.verstecke(true);
   const glas = sichtbar.flatMap(e => e.glas).filter(g => g.visible); glas.forEach(g => { g.visible = false; }); // das Glas zählt nicht und kostet nur Zeit
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
   kamera.setViewOffset(w, h, x - NAH, y - NAH, FELD, FELD);
@@ -429,7 +435,7 @@ function treffer(x, y) {
   let p = null, naechster = Infinity;
   for (let i = 0; i < FELD * FELD; i++) { const d = (i % FELD - NAH) ** 2 + (Math.floor(i / FELD) - NAH) ** 2; if (punkte[4*i+2] && d < naechster) { naechster = d; p = punkte.subarray(4*i, 4*i+4); } }
   glas.forEach(g => { g.visible = true; });
-  renderer.setRenderTarget(null); kamera.clearViewOffset(); auswahlModus.value = 0;
+  renderer.setRenderTarget(null); kamera.clearViewOffset(); auswahlModus.value = 0; bahnen?.verstecke(false);
   sichtbar.forEach((e, i) => { const m = e.mesh.material; [m.transparent, m.depthWrite, e.mesh.visible] = vorher[i]; });
   neu();
   return p ? { e:ebenen[EBENEN[p[2]-1][0]], nr:p[0] + 256 * p[1] } : null;
@@ -475,6 +481,8 @@ async function nimmFund(id, nr) {
   filtereAlle(); waehle(e, +nr); heran(gewaehlt); sagWeiter(e, +nr);
 }
 // ---------- Einzelansichten ----------
+bahnen = baueBahnen({ THREE, szene, json, schnitt, ebenen, setze, neu, glasAn, xLinks:G.xLinks, wahl:$('#oBahn'),
+  teile:() => alleTeile(), kennung, verweise:() => verweise ??= json('verweise.json'), offen:() => ort });
 $('#orte').innerHTML = '<div class="hb-kopf"><b class="hb-titel">Körperteile</b><button type="button" class="hb-zu" data-zu="orte" aria-label="Schließen">✕</button></div><p class="klein">Ein Körperteil allein ansehen. Schneller geht es mit Doppeltippen auf den Körper.</p><div class="reihe">'
   + ORTE.map(o => `<button type="button" data-ort="${o.id}">${o.kurz}</button>`).join('') + '</div>';
 $('#orte').onclick = ev => { const b = ev.target.closest('[data-ort]'); if (b) oeffne(ORTE.find(o => o.id === b.dataset.ort), 1); };
@@ -491,6 +499,8 @@ async function oeffne(def, s) {
   $('#oName').textContent = def.name;
   $('#oSeite').hidden = !def.seitig; $('#oSeite').textContent = s < 0 ? 'Rechts' : 'Links';
   $('#oSzenen').innerHTML = def.szenen.map((z, i) => `<button type="button" data-szene="${i}">${z.name}</button>`).join('');
+  bahnen.leere(); $('#oBahnen').hidden = !def.bahnen; $('#oBahn').value = '';
+  if (def.bahnen) bahnen.liste().catch(() => { $('#oBahnen').hidden = true; });
   const [a, b] = boxVon(def, s); schnitt.von.value.set(...a); schnitt.bis.value.set(...b);
   await zeigeSzene(0);
 }
@@ -501,28 +511,45 @@ async function zeigeSzene(i) {
   $('#ort').hidden = false;
   await Promise.all(EBENEN.map(([id]) => zeige(id, id in z.teile)));
   if (ort !== o || o.szene !== z) return; // inzwischen weitergetippt
+  await bahnen.waehle($('#oBahn').value);
+  if (ort !== o || o.szene !== z) return;
   alleTeile().forEach(deckkraft); filtereAlle();
-  // Rahmen um das, was wirklich zu sehen ist
-  const kasten = new THREE.Box3();
-  for (const e of alleTeile()) for (const t of e.teile) if (gehoert(o.def, o.s, z, e.id, t)) kasten.union(t.box);
+  rahmeOrt(z.weit ?? 0);
+  blickOrt();
+}
+function blickOrt() {
+  const [x, y, t] = ort.szene.blick ?? [.3,.1,1];
+  blick(bahnen.an ? bahnen.blickwinkel(ort.s) : [ort.szene.halb ? x : x * ort.s, y, t]);
+}
+// Rahmen um das, was wirklich zu sehen ist
+function rahmeOrt(aus) {
+  const o = ort, z = o.szene, kasten = new THREE.Box3();
+  // mit gewählter Bahn: um deren Stationen
+  for (const e of alleTeile()) for (const t of e.teile) if (bahnen.an ? bahnen.zeigt(kennung(e, t.nr)) : gehoert(o.def, o.s, z, e.id, t)) kasten.union(t.box);
   kasten.intersect(new THREE.Box3(schnitt.von.value, schnitt.bis.value));
+  // nie so nah, dass man die Lage verliert
+  if (bahnen.an) { const c = kasten.getCenter(new THREE.Vector3()); kasten.expandByPoint(c.clone().subScalar(4)).expandByPoint(c.addScalar(4)); }
   const g = kasten.getSize(new THREE.Vector3()), m = kasten.getCenter(schnitt.mitte.value);
   o.kasten = { g, m:m.toArray() };
-  ziehe(z.weit ?? 0); $('#oAus').value = (z.weit ?? 0) * 100;
+  ziehe(aus); $('#oAus').value = aus * 100;
   groesse();
-  const [x, y, t] = z.blick ?? [.3,.1,1]; blick([z.halb ? x : x * o.s, y, t]);
 }
 function ziehe(aus) {
   schnitt.aus.value = aus;
   const { g, m } = ort.kasten, k = (1 + aus) * 1.08;
+  bahnen.ziehe();
   ort.rahmen = { hoch:Math.max(g.y, Math.min(g.x, g.z) * .6) * k, breit:Math.hypot(g.x, g.z) * .92 * k, tief:Math.min(g.x, g.z) * .4 * k, mitte:m };
 }
+$('#oBahn').onchange = async ev => {
+  await bahnen.waehle(ev.target.value); if (!ort) return;
+  waehle(null); filtereAlle(); rahmeOrt(schnitt.aus.value); blickOrt();
+};
 $('#oSzenen').onclick = ev => { const b = ev.target.closest('button'); if (b) zeigeSzene(+b.dataset.szene); };
 $('#oSeite').onclick = async () => { const { def, s, szene } = ort; await oeffne(def, -s); if (szene !== def.szenen[0]) zeigeSzene(def.szenen.indexOf(szene)); };
 $('#oAus').oninput = ev => { if (ort.kasten) { ziehe(ev.target.value / 100); blick(kamera.position.clone().sub(steuerung.target).toArray()); } };
 function verlasse() {
   if (!ort) return;
-  ort = null; waehle(null); weg.clear(); nur = null; schliesseBlaetter();
+  ort = null; bahnen.leere(); waehle(null); weg.clear(); nur = null; schliesseBlaetter();
   document.documentElement.classList.remove('einzeln');
   schnitt.von.value.setScalar(-999); schnitt.bis.value.setScalar(999); schnitt.aus.value = 0;
   const { an, richtung } = vorOrt; vorOrt = null;
@@ -817,7 +844,7 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
   // alles im Hintergrund in den Speicher holen, damit die App ohne Netz läuft
   navigator.serviceWorker.ready.then(() => setTimeout(async () => {
-    const alle = [...EBENEN.map(([id]) => id + '.bin'), 'namen.json', 'verweise.json', 'suchworte.json', 'gaenge.json', 'bewegungen.bin'].map(f => 'modelle/' + f);
+    const alle = [...EBENEN.map(([id]) => id + '.bin'), 'namen.json', 'verweise.json', 'suchworte.json', 'gaenge.json', 'bahnen.json', 'bewegungen.bin'].map(f => 'modelle/' + f);
     // die umgebende Seite erfährt, wie viel schon wirklich im Speicher liegt
     for (const [i, f] of alle.entries()) {
       await fetch(f, FRISCH).then(a => a.arrayBuffer()).catch(() => {});
@@ -849,4 +876,4 @@ $('#laden').hidden = true;
 if (puzzle.offen && window.hbStart?.offen) window.hbStart.mehr({ weiter: () => $('#puzzleKnopf').click(), neu: () => puzzle.ende() });
 else if (puzzle.offen && !location.hash) $('#puzzleKnopf').click();
 anSeite('bereit', { koerper:true });
-window.humanmed = { ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, get grob() { return grob; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };
+window.humanmed = { bahnen, ORTE, gehoert, oeffne, verlasse, zeigeSzene, vonLink, get ort() { return ort; }, get gewaehlt() { return gewaehlt; }, steuerung, deck, zeige, blick, ebenen, treffer, waehle, stelle, haltung, knochen, get lauf() { return lauf; }, get grob() { return grob; }, puzzle, setzeStand:x => { $('#stand').value = x * 1000; $('#stand').oninput({ target:$('#stand') }); } };

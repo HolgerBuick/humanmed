@@ -16,6 +16,11 @@ const KAMMER = /^(left|right) (ventricle|atrium)$/i, STAMMGEFAESS = /aortic arch
 const oder = (...r) => new RegExp(r.map(x => x.source).join('|'), 'i');
 const HERZ = oder(KAMMER, KLAPPE, KRANZ);
 const WIRBEL = /vertebra|atlas|axis|sacrum|coccyx/i;
+// Ansicht „Gehirn“: Was im Atlas der Kerne (Ebene hirn) feiner geteilt vorliegt, zeigt sie nicht noch einmal als ein Stück
+const GROB = /^thalamus$|pallidus|lentiform/i;
+const KERNE = /putamen|caudate nucleus|hippocamp|amygdal|septal nuclei|habenula|mamillary|geniculate|red nucleus|colliculus|^hypothalamus$/i;
+const RUMPFHIRN = /midbrain|^pons$|medulla oblongata$|cerebellum|vermis|tonsil of|fornix|corpus callosum/i;
+const HORMONE = /pineal|hypophysis/i;
 
 const glied = (extra = []) => [
   { name:'Knochen', teile:{ skelett:true } },
@@ -34,6 +39,11 @@ export const ORTE = [
     { name:'Hirnnerven', teile:{ skelett:true, nerven:oder(NERV, STAMM, AUGE, OHR) }, ohne:/nucleus|vertebra|atlas|axis|thyroid|arytenoid|cricoid|corniculate/i, deck:{ skelett:15 }, blick:[1,.1,.7] },
     { name:'Muskeln', teile:{ skelett:true, muskeln:true, nerven:AUGE }, blick:[.6,.05,1] },
     { name:'Adern', teile:{ skelett:true, kreislauf:true }, deck:{ skelett:25 }, blick:[.9,.1,.7] }] },
+  // bahnen: In dieser Ansicht lassen sich die Wege der Gehirnkarte (Pathways) zwischen die Teile ziehen
+  { id:'gehirn', name:'Gehirn', kurz:'<hb-z n="gehirn"></hb-z> Gehirn', bahnen:true, streng:true, box:[[-8,153,-11],[8,172,10]], szenen:[
+    { name:'Kerne', teile:{ hirn:true, nerven:KERNE, organe:HORMONE }, blick:[1,.25,.6] },
+    { name:'Mit Hirnstamm', teile:{ hirn:true, nerven:oder(KERNE, RUMPFHIRN), organe:HORMONE }, ohne:GROB, blick:[1,.15,.5] },
+    { name:'Ganzes Gehirn', teile:{ hirn:true, nerven:true, organe:HORMONE }, ohne:oder(KEINHIRN, /cerebri|tentorium/, GROB), blick:[1,.3,.5] }] },
   { id:'auge', name:'Auge', kurz:'<hb-z n="auge"></hb-z> Auge', seitig:true, box:[[.3,156.8,-1],[6,161.6,9]], szenen:[
     { name:'Augapfel', teile:{ nerven:oder(AUGE, /^optic nerve/) }, ohne:/suspensory|cornea|anterior (segment|chamber)/i, blick:[.5,.15,1] },
     { name:'Innen', teile:{ nerven:/cornea|^iris|^lens$|retina|zonular|^optic nerve/i }, blick:[1,.1,.25], weit:.6 },

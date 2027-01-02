@@ -88,7 +88,11 @@ await s.locator('#oAus').fill('80'); await s.waitForTimeout(900); await tippe();
 assert.equal(await an(), vorher, 'Ebenen nach der Einzelansicht'); assert.equal(await s.evaluate(() => humanmed.ort), null);
 // Karte: vom Teil zur Einzelansicht
 await s.click('.hb-lupe'); await s.fill('.hb-suchblatt input', 'Hippocampus'); await s.locator('.hb-fund').first().click(); await s.click('#kOrt');
-await s.waitForFunction(() => humanmed.ort?.def.id === 'kopf' && humanmed.ort.rahmen); await s.click('#zurueck');
+await s.waitForFunction(() => humanmed.ort?.def.id === 'gehirn' && humanmed.ort.rahmen);
+// Ansicht „Gehirn“: eine Bahn der Gehirnkarte wählen und wieder abschalten
+await s.waitForSelector('#oBahn option[value="basal"]', { state:'attached' }); await erreichbar(s, '[data-szene], #oBahn, #oAus, #zurueck');
+await s.selectOption('#oBahn', 'basal'); await s.waitForFunction(() => humanmed.bahnen.kanten > 4);
+await s.selectOption('#oBahn', ''); await s.waitForFunction(() => !humanmed.bahnen.an); await s.click('#zurueck');
 // Doppeltippen auf den Kopf
 await s.evaluate(() => humanmed.blick([0,0,1])); await s.waitForTimeout(1500);
 const stirn = await s.evaluate(() => { const v = humanmed.steuerung.target.clone().set(0, 165, 10).project(humanmed.steuerung.object), r = document.querySelector('canvas').getBoundingClientRect(); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height]; });
@@ -251,7 +255,7 @@ await f.waitForFunction(() => humanmed.gewaehlt?.length === 2); await s.waitForT
 // Jedes Teil führt höchstens zu einem Eintrag
 const schon = new Set(); for (const [key, [, wo, eigene = wo]] of Object.entries(JSON.parse(fs.readFileSync('modelle/verweise.json')))) for (const [id, l] of Object.entries(eigene)) for (const nr of l) { assert.ok(!schon.has(id + nr), key); schon.add(id + nr); }
 assert.ok(schon.size > 2400);
-await s.waitForFunction(() => { const w = weg.at(-1); return w && (w.fehler || w.fertig === w.gesamt); }); assert.deepEqual(await s.evaluate(() => weg.at(-1)), { fertig:13, gesamt:13 });
+await s.waitForFunction(() => { const w = weg.at(-1); return w && (w.fehler || w.fertig === w.gesamt); }); assert.deepEqual(await s.evaluate(() => weg.at(-1)), { fertig:15, gesamt:15 });
 await s.setViewportSize({ width:760, height:780 }); await s.evaluate(() => { document.querySelector('iframe').style.width = '760px'; }); await s.waitForTimeout(300);
 assert.equal((await mitte()).da, 'buehne', 'quer verdeckt');
 await s.evaluate(() => { document.querySelector('iframe').style.cssText = 'border:0;width:390px;height:640px'; });

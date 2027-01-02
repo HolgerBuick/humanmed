@@ -13,7 +13,7 @@ const SUCHE = {
   skelett: ['skeletal-system'], muskeln: ['muscular-system', 'skeletal-system'],
   kreislauf: ['cardiovascular-system'], nerven: ['nervous-system', 'skin-and-senses'],
   organe: ['digestive-system', 'respiratory-system', 'urinary-system', 'reproductive-system', 'endocrine-system'],
-  lymphe: ['immune-system'], baender: ['skeletal-system', 'muscular-system'], haut: ['skin-and-senses'],
+  lymphe: ['immune-system'], baender: ['skeletal-system', 'muscular-system'], haut: ['skin-and-senses'], hirn: ['nervous-system'],
 };
 const norm = s => s.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9 ]+/g, ' ')
   .replace(/\b(the|left|right|muscles?|bones?)\b/g, ' ')
@@ -167,6 +167,30 @@ const fertig = Object.fromEntries(Object.keys(alles).sort().map(key => { const [
   const tippen = {}; for (const m of [ungefaehr[key], eigen[key]]) for (const [ebene, l] of Object.entries(m ?? {})) tippen[ebene] = [...tippen[ebene] ?? [], ...l].sort((a, b) => a - b);
   const gleich = Object.keys(tippen).length === Object.keys(alles[key]).length && Object.entries(alles[key]).every(([ebene, l]) => String(tippen[ebene]) === String(l));
   return [key, [daten[d].de.get(id).name, alles[key], ...gleich ? [] : [tippen]]]; }));
+// Gehirn: Einträge, die nur ungefähr an einem vorhandenen Teil liegen (ein Rindenfeld an seiner Windung). Sie zeigen das Teil,
+// beim Antippen bleibt es aber beim Namen der Windung. [Eintrag, Ebene, Muster auf den englischen Namen, nur eine Seite]
+const ZUSATZ = [
+  ['nervous-system/primary_auditory_cortex', 'nerven', /^Transverse temporal gyri$/],
+  ['nervous-system/primary_visual_cortex', 'nerven', /^Calcarine sulcus$/],
+  ['nervous-system/orbitofrontal_cortex', 'nerven', /^Orbital gyri$/],
+  ['nervous-system/brocas_area', 'nerven', /^(Opercular|Triangular) part of inferior frontal gyrus$/, 'l'],
+  ['nervous-system/nucleus_basalis', 'hirn', /^Basal forebrain$/],
+  ['nervous-system/pineal_gland', 'organe', /^Pineal gland$/],
+  ['nervous-system/anterior_pituitary', 'organe', /^Adenohypophysis$/],
+  ['nervous-system/posterior_pituitary', 'organe', /^Neurohypophysis$/]];
+for (const [key, ebene, muster, nur] of ZUSATZ) {
+  const [d, id] = key.split('/'), n = daten[d]?.de.get(id) ?? lies(`${REGAL}/de/${d}.json`).nodes.find(n => n.id === id);
+  const l = lies('modelle/namen.json')[ebene].flatMap(([en, , s], nr) => muster.test(en) && (!nur || s === nur) ? [nr] : []);
+  if (!n || !l.length) throw Error('Zusatz ohne Eintrag oder Teil: ' + key);
+  if (fertig[key]) throw Error('Zusatz doppelt: ' + key);
+  fertig[key] = [n.name, { [ebene]:l }, {}];
+}
+// Die Bahnen der Gehirnkarte aus Pathways: Stationen mit ihren Einträgen, Wege je Ebene. Die Ansicht „Gehirn“ zieht sie zwischen die Teile.
+const karte = lies('../pathways/daten/schaubilder.json').bilder.find(b => b.id === 'gehirn');
+writeFileSync('modelle/bahnen.json', JSON.stringify({
+  // „ganze Hirnrinde“ hat keinen Ort
+  stationen:Object.fromEntries(karte.knoten.filter(k => k.id !== 'cortex').map(k => [k.id, [k.ding, ...k.auch ?? []]])),
+  ebenen:karte.ebenen.map(e => ({ id:e.id, name:e.name, farbe:e.farbe, wege:e.wege.map(w => [w.von, w.nach, +!!w.hemmt, +!!w.kreuzt]) })) }));
 // Krankheiten mit einem Gangbild: Was es zeigt und wozu es gehört, steht im Regal (buecher/moves/moves.txt), hier nur die Bewegung selbst. Ihr Eintrag zeigt die Bewegung statt einzelner Teile: [Name, {}, {}, Bewegung]
 const krank = { de:new Map(lies(`${REGAL}/de/common-diseases.json`).nodes.map(n => [n.id, n])), en:new Map(lies(`${REGAL}/common-diseases.json`).nodes.map(n => [n.id, n])) };
 const gaenge = {}, kann = new Set(lies('build/bewegungen.json').map(g => g.id)), wissen = {};
