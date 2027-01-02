@@ -104,7 +104,8 @@ const TEILFARBEN = [[/^iris$/i, '#4a7f96'], [/^retina$/i, '#d9805f'], [/^cornea$
 // Die Hirnkerne in eigenen Farben, damit man Nachbarn unterscheidet
 const KERNFARBEN = [[/pallidus externus/i, '#6fb3d9'], [/pallidus internus/i, '#3f7fc4'], [/subthalamic/i, '#e59a4a'], [/nigra/i, '#6b5560'], [/accumbens/i, '#d96f8c'],
   [/basal forebrain/i, '#7fbf7a'], [/anterior thalamic/i, '#d9c36a'], [/mediodorsal/i, '#c98e55'], [/intralaminar/i, '#b0553f'], [/ventral anterior/i, '#9c86d4'], [/ventral lateral/i, '#7a6cc0'],
-  [/posterolateral/i, '#55a8a0'], [/posteromedial/i, '#7cc7b0'], [/pulvinar/i, '#c9a0c0'], [/incerta/i, '#a8a8a8'], [/claustrum/i, '#d8c9a0'], [/cerebellar/i, '#d98d6a']].map(([r, f]) => [r, new THREE.Color(f)]);
+  [/posterolateral/i, '#55a8a0'], [/posteromedial/i, '#7cc7b0'], [/pulvinar/i, '#c9a0c0'], [/incerta/i, '#a8a8a8'], [/claustrum/i, '#d8c9a0'], [/cerebellar/i, '#d98d6a'],
+  [/tegmental/i, '#e0705a'], [/periaqueductal/i, '#b9a37a'], [/dorsal raphe/i, '#57b8d0'], [/median raphe/i, '#3f8f9e'], [/coeruleus/i, '#4a6fd0'], [/pedunculopontine/i, '#a8c060']].map(([r, f]) => [r, new THREE.Color(f)]);
 
 // ---------- Ebenen ----------
 const puls = { herz:{ value:0 }, atem:{ value:0 }, mitte:{ value:new THREE.Vector3(2, 128, 2) } };

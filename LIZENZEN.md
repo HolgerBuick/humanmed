@@ -25,6 +25,10 @@ Wegen der Teile mit „NC“ dürfen die Modelle so nicht kommerziell genutzt we
 Bearbeitet (`build/hirnatlas.mjs`): ausgewählte Kerne, auf das vorhandene Gehirn eingepasst (im Mittel rund 6 mm Abweichung)
 und vereinfacht.
 
+Die Hirnstammkerne darin (VTA, periaquäduktales Grau, Raphe-Kerne, Locus coeruleus, Nucleus pedunculopontinus) sind aus dem
+[Harvard Ascending Arousal Network Atlas 2.0](https://zenodo.org/records/8161638) (Edlow, Kinney u. a.), **CC0**; aus Voxeln zu
+Oberflächen gemacht und an die Nachbarteile angepasst. Die Lage ist auf wenige Millimeter genau.
+
 # Körper der Frau (Puzzle)
 
 Beim Anzeigen werden Blase, Gebärmutter, Eileiter, Eierstöcke und Scheide zueinander verschoben (`richteBecken` in `src/puzzle.js`).
