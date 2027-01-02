@@ -153,9 +153,9 @@ function material(e, glas = false) {
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (uGlas && uWahl == 1) discard; // beim Antippen zählt das Glas nicht
         if (vStand.g > .5) { if (uGlas) discard; ${FARBE_GLSL} }
-        else if (uGlas) { // Glas: halb durchsichtig, am Rand dichter: der Rest bleibt gut erkennbar, das Gewählte scheint durch
+        else if (uGlas) { // Glas: aufgehellt und nur wenig durchsichtig, am Rand dichter: der Rest bleibt hell und gut erkennbar, das Gewählte scheint durch
           float rand = 1. - abs(dot(normal, normalize(vViewPosition)));
-          gl_FragColor = vec4(mix(gl_FragColor.rgb, vec3(.6, .72, .95), .18), opacity * mix(.4, .85, rand * rand));
+          gl_FragColor = vec4(mix(min(gl_FragColor.rgb * 1.35, 1.), vec3(.82, .88, 1.), .18), opacity * mix(.64, .92, rand * rand));
         }
         else if (uGeist == 1 && uWahl == 0) discard; // den Rest zeichnet das Glas
         if (uWahl == 1) gl_FragColor = vec4(float(vTeil % 256) / 255., float(vTeil / 256) / 255., float(uEbene + 1) / 255., 1.);`);
