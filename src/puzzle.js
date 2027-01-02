@@ -427,8 +427,9 @@ export function bauePuzzle(app) {
     const nahe = hoch < voll * .7;
     lauf.rahmen = { hoch, breit:nahe ? Math.max(g.x * 1.4, hoch * .5) : Math.max(14, ganz.x * 1.15), tief:ganz.z / 2, mitte:(nahe ? p.home : mitte).toArray() };
     const hinten = p.nrn ? app.vonHinten(p.nrn.map(([e, n]) => ({ e:ebenen[e], nr:n }))) : /back|trapez|glute|hamstring|calf|scapula|rotator/i.test(p.en); // die Frau: nach dem Namen
-    const vonPos = kamera.position.clone(), vonZiel = steuerung.target.clone();
+    const vonPos = kamera.position.clone(), vonZiel = steuerung.target.clone(), vonOben = kamera.up.clone();
     app.blick([.12, 0, hinten ? -1 : 1]);
+    kamera.up.copy(vonOben); app.drehen.aufrecht(700);
     const nachPos = kamera.position.clone(), nachZiel = steuerung.target.clone();
     // im Bogen um den Körper, nicht hindurch
     const a = new THREE.Spherical().setFromVector3(vonPos.clone().sub(vonZiel)), b = new THREE.Spherical().setFromVector3(nachPos.clone().sub(nachZiel));

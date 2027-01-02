@@ -37,6 +37,7 @@ steuerung.enableDamping = true; steuerung.zoomToCursor = true; steuerung.minDist
 // Mausrad: eine Raste zählt wie in ChronoGlobe rund ein Viertel; Zwei-Finger-Zoom bleibt eins zu eins
 renderer.domElement.addEventListener('wheel', () => steuerung.zoomSpeed = 5, { capture:true, passive:true });
 renderer.domElement.addEventListener('pointerdown', () => steuerung.zoomSpeed = 1, { capture:true });
+const drehen = hbDrehen.kamera(steuerung); // frei drehen, in allen Apps gleich
 szene.add(new THREE.HemisphereLight('#ffffff', '#38404f', 1.7));
 const licht = new THREE.DirectionalLight('#fff6ec', 1.6); licht.position.set(60, 90, 160);
 kamera.add(licht); szene.add(kamera);
@@ -59,7 +60,6 @@ function groesse() {
   const h = !feld || breit.matches || kleinDrin() || nurBild() ? innerHeight : Math.max(220, feld.getBoundingClientRect().top - 4);
   renderer.domElement.style.height = h + 'px';
   renderer.setSize(innerWidth, h, false);
-  steuerung.rotateSpeed = .008 * h / (2 * Math.PI); // gleich schnell wie Cube Swap: je Bildpunkt derselbe Winkel
   knotenPx.value = 2.6 * 2 * Math.tan(THREE.MathUtils.degToRad(16)) / h;
   dicke.value = knotenPx.value;
   kamera.aspect = innerWidth / h; kamera.updateProjectionMatrix(); puzzle?.richte(); neu();
@@ -77,6 +77,8 @@ function blick(richtung = [0,0,1], ziel, abstand) {
   const r = lauf?.rahmen ?? puzzle?.rahmen ?? ort?.rahmen ?? { hoch:175, breit:80, tief:0, mitte:[0, 86, 0] };
   const hoehe = Math.max(r.hoch * H / Math.max(160, H - oben - unten), r.breit / kamera.aspect);
   const d = abstand ?? hoehe / (2 * Math.tan(THREE.MathUtils.degToRad(16))) + r.tief;
+  // Bleibt die Blickrichtung, bleibt auch, wie weit gekippt ist; ein neuer Blick steht aufrecht
+  if (new THREE.Vector3(...richtung).distanceTo(kamera.position.clone().sub(steuerung.target)) > 1e-6) drehen.aufrecht();
   steuerung.target.set(...ziel ?? [r.mitte[0], r.mitte[1] + (oben - unten) / 2 * hoehe / H, r.mitte[2]]);
   kamera.position.set(...richtung).normalize().multiplyScalar(d).add(steuerung.target);
   ganz = ziel ? null : { ziel:steuerung.target.clone(), d };
@@ -437,8 +439,6 @@ let start = null, finger = 0, letzter = null; // letzter: das vorige Antippen, f
 addEventListener('pointerdown', ev => {
   if (!ev.isPrimary) return;
   finger = 0; steuerung._pointers.length = 0; steuerung._pointerPositions = {};
-  // Strg (am Mac ⌘) + Ziehen dreht, wie in Google Maps. OrbitControls kehrt bei gedrückter Taste Schieben in Drehen um.
-  steuerung.mouseButtons.LEFT = ev.ctrlKey || ev.metaKey ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
 }, true);
 renderer.domElement.addEventListener('pointerdown', ev => { finger++; start = finger === 1 ? [ev.clientX, ev.clientY, ev.timeStamp] : null; });
 addEventListener('pointercancel', () => { finger = 0; start = null; });
@@ -682,10 +682,9 @@ addEventListener('keydown', ev => {
   const pfeil = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[ev.key], zoom = { '+':.92, '=':.92, '-':1.08 }[ev.key];
   if (!pfeil && !zoom) return;
   ev.preventDefault();
-  const s = new THREE.Spherical().setFromVector3(kamera.position.clone().sub(steuerung.target));
-  if (pfeil) { s.theta -= pfeil[0] * .09; s.phi -= pfeil[1] * .09; s.makeSafe(); }
-  else s.radius = Math.min(steuerung.maxDistance, Math.max(steuerung.minDistance, s.radius * zoom));
-  kamera.position.setFromSpherical(s).add(steuerung.target); steuerung.update(); neu();
+  if (pfeil) { drehen.halt(); drehen.dreh(pfeil[0] * .09, pfeil[1] * .09); }
+  else kamera.position.sub(steuerung.target).setLength(Math.min(steuerung.maxDistance, Math.max(steuerung.minDistance, kamera.position.distanceTo(steuerung.target) * zoom))).add(steuerung.target);
+  steuerung.update(); neu();
 });
 
 // ---------- Link von außen ----------
@@ -830,7 +829,7 @@ if (!EINGEBETTET && 'serviceWorker' in navigator) {
 }
 
 // ---------- Puzzle (puzzle.js) ----------
-puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel, vonHinten, glasAn, treffer,
+puzzle = bauePuzzle({ szene, kamera, renderer, steuerung, drehen, ebenen, EBENEN, ORTE, gehoert, lade, zeige, filtereAlle, deckkraft, groesse, blick, neu, melde, titel, vonHinten, glasAn, treffer,
   // Im Puzzle Angetipptes an die anderen Apps: eine Kennung oder Teile [Ebene, Nummer]
   sage:async was => { if (!DRIN) return; const m = await eintraege(); const key = typeof was[0] === 'string' ? was[0] : was.map(([id, nr]) => ebenen[id] && m.get(kennung(ebenen[id], nr))).find(Boolean); if (key) sagKey(key); },
   verweise:() => verweise ??= json('verweise.json').catch(f => { verweise = null; throw f; }),
